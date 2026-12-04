@@ -109,7 +109,6 @@ function LoginPage() {
     };
 
     const handleGoogleResponse = async (response) => {
-        console.log('Google response received:', response);
         setGoogleLoading(true);
         setError('');
 
@@ -117,8 +116,6 @@ function LoginPage() {
             const result = await apiClient.post('/auth/google-login/', {
                 credential: response.credential
             });
-
-            console.log('Backend response:', result.data);
 
             const { access, refresh, user } = result.data;
             dispatch(login({ user, access, refresh }));

@@ -29,7 +29,7 @@ class BarberSlot(models.Model):
     end_time = models.TimeField()
     is_booked = models.BooleanField(default=False)
     
-    def is_slot_available(barber, slot):
+    def is_slot_available(barber):
         active_instant = Booking.objects.filter(
             barber=barber, 
             booking_type="INSTANT_BOOKING", 

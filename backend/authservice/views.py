@@ -1,6 +1,6 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAuthenticated, IsAdminUser, AllowAny
 from rest_framework import status
 from rest_framework_simplejwt.tokens import RefreshToken
 from .serializers import (
@@ -14,19 +14,16 @@ ResetPasswordSerializer)
 import random
 from .models import User
 from django.conf import settings
-from django.core.mail import send_mail
 from django.core.cache import cache
 from django.conf import settings
 import logging
-from rest_framework.permissions import AllowAny
+
 logger = logging.getLogger(__name__)
-from .utils import send_otp
+from .utils import send_otp_email
 
 from google.oauth2 import id_token
 from google.auth.transport import requests as google_requests
-from django.contrib.auth import authenticate
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 from .models import User
@@ -179,22 +176,35 @@ class RegisterView(APIView):
                 'otp': otp
             }, timeout=300) 
             try:
-                send_mail(
-                    subject='GroomNet OTP Verification',
-                    message=f'Your OTP for GroomNet registration is: {otp}\n\nThis OTP will expire in 5 minutes.',
-                    from_email=settings.EMAIL_HOST_USER,
-                    recipient_list=[email],
-                    fail_silently=False,
+                email_sent = send_otp_email(
+                    email=email,
+                    otp=otp,
+                    purpose="registration"
                 )
-                
-                logger.info(f"OTP sent successfully to {email}")
+
+                if email_sent:
+                    logger.info(f"Registration OTP sent to {email}")
+
+                    cache.set(
+                        f"registration_resend_cooldown_{email}",
+                        True,
+                        timeout=60
+                    )
+
+                    return Response(
+                        {
+                            'message': 'OTP sent to your email successfully',
+                            'email': email,
+                            'expires_in': 300
+                        },
+                        status=status.HTTP_200_OK
+                    )
+
+                cache.delete(f"registration_{email}")
+
                 return Response(
-                    {
-                        'message': 'OTP sent to your email successfully', 
-                        'email': email,
-                        'expires_in': 300 
-                    }, 
-                    status=status.HTTP_200_OK
+                    {'error': 'Failed to send OTP. Please try again.'},
+                    status=status.HTTP_500_INTERNAL_SERVER_ERROR
                 )
             except Exception as email_error:
                 logger.error(f"Email sending failed: {str(email_error)}")
@@ -328,7 +338,7 @@ class AdminLogin(APIView):
 
 class AdminDashboard(APIView):
     
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsAdminUser]
 
     def get(self, request):
         data = {'great_massage': f'Hello welcome Admin {request.user.name}!'}
@@ -344,9 +354,22 @@ class ForgotPasswordView(APIView):
         otp = random.randint(1000, 9999)
         cache.set(f"otp_{email}", str(otp), timeout=300) 
 
-        if send_otp(email, otp):
-            return Response({"message": "OTP sent to your email for password reset.", "email": email})
-        return Response({"error": "Failed to send OTP"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        if send_otp_email(
+            email=email,
+            otp=otp,
+            purpose="password_reset"
+        ):
+            return Response({
+                "message": "OTP sent to your email for password reset.",
+                "email": email
+            })
+
+        cache.delete(f"otp_{email}")
+
+        return Response(
+            {"error": "Failed to send OTP"},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR
+        )
 
 
 class VerifyOTPView(APIView):
@@ -389,3 +412,95 @@ class ResetPasswordView(APIView):
             return Response({"message": "Password reset successfully."})
         except User.DoesNotExist:
             return Response({"error": "User not found."}, status=status.HTTP_404_NOT_FOUND)
+
+
+
+class ResendRegistrationOTPView(APIView):
+    def post(self, request):
+        email = request.data.get('email')
+
+        if not email:
+            return Response(
+                {'error': 'Email is required.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        email = email.strip().lower()
+
+        cache_key = f"registration_{email}"
+        cooldown_key = f"registration_resend_cooldown_{email}"
+
+        try:
+            # Check whether a registration is pending
+            pending_registration = cache.get(cache_key)
+
+            if not pending_registration:
+                return Response(
+                    {'error': 'Registration session expired. Please register again.'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            # Prevent duplicate registration
+            if User.objects.filter(email=email).exists():
+                return Response(
+                    {'error': 'An account with this email already exists.'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            # Enforce 60-second resend cooldown
+            if cache.get(cooldown_key):
+                return Response(
+                    {'error': 'Please wait before requesting another OTP.'},
+                    status=status.HTTP_429_TOO_MANY_REQUESTS
+                )
+
+            # Generate a new 4-digit OTP
+            otp = random.randint(1000, 9999)
+
+            # Send the new OTP
+            email_sent = send_otp_email(
+                email=email,
+                otp=otp,
+                purpose="registration_resend"
+            )
+
+            if not email_sent:
+                return Response(
+                    {'error': 'Failed to send OTP. Please try again.'},
+                    status=status.HTTP_500_INTERNAL_SERVER_ERROR
+                )
+
+            # Update registration cache only after successful email sending
+            pending_registration['otp'] = otp
+
+            cache.set(
+                cache_key,
+                pending_registration,
+                timeout=300
+            )
+
+            cache.set(
+                cooldown_key,
+                True,
+                timeout=60
+            )
+
+            logger.info(f"Registration OTP resent successfully to {email}")
+
+            return Response(
+                {
+                    'message': 'A new OTP has been sent successfully.',
+                    'email': email,
+                    'expires_in': 300,
+                    'resend_after': 60
+                },
+                status=status.HTTP_200_OK
+            )
+
+        except Exception as e:
+            logger.error(f"Registration OTP resend failed: {str(e)}")
+
+            return Response(
+                {'error': 'Failed to resend OTP. Please try again.'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )

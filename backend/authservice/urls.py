@@ -2,7 +2,9 @@ from django.urls import path
 from rest_framework_simplejwt import views as jwt_views
 from .views import (
     LogoutView, RegisterView, OTPVerification, 
-    AdminLogin, AdminDashboard, CustomerBarberLogin ,ResetPasswordView ,ForgotPasswordView , VerifyOTPView,
+    AdminLogin, AdminDashboard, CustomerBarberLogin ,
+    ResetPasswordView ,ForgotPasswordView , VerifyOTPView,
+    ResendRegistrationOTPView,
     google_login
 
 )
@@ -17,6 +19,7 @@ urlpatterns = [
     path('logout/', LogoutView.as_view(), name='logout'),
     path('register/', RegisterView.as_view(), name='register'),
     path('otp-verification/', OTPVerification.as_view(), name='otp-verification'),
+    path('resend-otp/', ResendRegistrationOTPView.as_view(), name='resend-otp'),
 
     # Login routes
     path('customer-barber-login/', CustomerBarberLogin.as_view(), name='customer-barber-login'),

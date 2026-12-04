@@ -11,7 +11,7 @@ from .serializers import (
     DocumentUploadSerializer,
     BarberRegistrationStatusSerializer
 )
-from .models import BarberRequest, OTPVerification
+from .models import BarberRequest
 
 from django.core.mail import send_mail
 from django.conf import settings
@@ -25,7 +25,7 @@ from django.conf import settings
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
-from utils import generate_otp, store_otp ,verify_otp ,clear_otp , can_resend_otp
+from .utils import generate_otp, store_otp ,verify_otp ,clear_otp , can_resend_otp
 
 
 

@@ -21,25 +21,25 @@ function OtpPage() {
 
   const email = sessionStorage.getItem('pending_email') || registerData.email;
 
+
   useEffect(() => {
     if (!email) {
       navigate('/register');
       return;
     }
 
-    const countdown = setInterval(() => {
-      setTimer(prev => {
-        if (prev <= 1) {
-          clearInterval(countdown);
-          setCanResend(true);
-          return 0;
-        }
-        return prev - 1;
-      });
+    if (timer === 0) {
+      setCanResend(true);
+      return;
+    }
+
+    const countdown = setTimeout(() => {
+      setTimer(prev => Math.max(prev - 1, 0));
     }, 1000);
 
-    return () => clearInterval(countdown);
-  }, [email]);
+    return () => clearTimeout(countdown);
+  }, [email, timer, navigate]);
+
 
   const handleOtpChange = (index, value) => {
     if (!/^\d*$/.test(value)) return;

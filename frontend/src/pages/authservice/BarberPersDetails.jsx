@@ -40,9 +40,7 @@ function BarberPersonalDetails() {
     setErrors({});
     setSuccessMessage('');
 
-    try {
-      console.log('Sending personal details:', formData);
-      
+    try {   
       const response = await apiClient.post('barber-reg/personal-details/', {
         name: formData.name,
         email: formData.email,
@@ -51,8 +49,6 @@ function BarberPersonalDetails() {
         password: formData.password,
         confirm_password: formData.confirm_password
       });
-
-      console.log('Personal details response:', response.data);
       sessionStorage.setItem('registration_email', formData.email);
             
       setSuccessMessage('Account created successfully! Please check your email for OTP.');
