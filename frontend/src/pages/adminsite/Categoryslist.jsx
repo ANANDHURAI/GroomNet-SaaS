@@ -9,6 +9,9 @@ import { SearchBar } from '../../components/admincompo/categoryCom/SearchBar'
 import { Modal } from '../../components/admincompo/categoryCom/Modal'
 import LoadingSpinner from '../../components/admincompo/LoadingSpinner'
 import { ConfirmationModal } from '../../components/admincompo/serviceCom/ConfirmationModal'
+import Pagination from '../../components/common/Pagination';
+
+
 
 export function Categoryslist() {
     const [data, setData] = useState([])
@@ -21,28 +24,52 @@ export function Categoryslist() {
     const [editingCategory, setEditingCategory] = useState(null)
     const [formData, setFormData] = useState({ name: '', image: null })
 
+    const [currentPage, setCurrentPage] = useState(1);
+    const [pageSize, setPageSize] = useState(3);
+    const [totalCount, setTotalCount] = useState(0);
+    const [totalPages, setTotalPages] = useState(1);
+
     useEffect(() => {
         fetchCategories()
     }, [])
 
-    const fetchCategories = async () => {
+    const fetchCategories = async (page = 1, size = pageSize) => {
         try {
-            setLoading(true)
-            setError(null)
-            const response = await apiClient.get('/adminsite/categories/')
-            setData(Array.isArray(response.data) ? response.data : [])
+            setLoading(true);
+            setError(null);
+
+            const response = await apiClient.get('/adminsite/categories/', {
+                params: {
+                    page,
+                    page_size: size
+                }
+            });
+
+            const responseData = response.data;
+            const categories = Array.isArray(responseData)
+                ? responseData
+                : Array.isArray(responseData?.results)
+                    ? responseData.results
+                    : [];
+
+            const count = responseData?.count ?? categories.length;
+
+            setData(categories);
+            setTotalCount(count);
+            setTotalPages(Math.max(1, Math.ceil(count / size)));
+            setCurrentPage(page);
+            setPageSize(size);
+
         } catch (error) {
-            console.error('Error fetching categories:', error)
-            if (error.response?.status === 404) {
-                setData([])
-                setError(null)
-            } else {
-                setError('Failed to fetch categories. Please try again.')
-            }
+            console.error('Error fetching categories:', error);
+            setData([]);
+            setTotalCount(0);
+            setTotalPages(1);
+            setError('Failed to fetch categories. Please try again.');
         } finally {
-            setLoading(false)
+            setLoading(false);
         }
-    }
+    };
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -73,8 +100,7 @@ export function Categoryslist() {
             } else {
                 await apiClient.post('/adminsite/categories/', formDataToSend);
             }
-
-            await fetchCategories();
+            await fetchCategories(editingCategory ? currentPage : 1, pageSize);
             closeModal();
         } catch (error) {
             console.error('Error saving category:', error);
@@ -88,12 +114,20 @@ export function Categoryslist() {
         }
     };
 
+    const handlePageChange = (page) => {
+        fetchCategories(page, pageSize);
+    };
+
+    const handlePageSizeChange = (size) => {
+        fetchCategories(1, size);
+    };
+
     const toggleBlock = async (category) => {
         try {
             await apiClient.patch(`/adminsite/categories/${category.id}/`, {
                 is_blocked: !category.is_blocked
             })
-            await fetchCategories()
+            await fetchCategories(currentPage, pageSize);
         } catch (error) {
             console.error('Error toggling category status:', error)
             setError('Failed to update category status')
@@ -110,7 +144,7 @@ export function Categoryslist() {
         
         try {
             await apiClient.delete(`/adminsite/categories/${categoryToDelete.id}/`)
-            await fetchCategories()
+            await fetchCategories(1, pageSize);
             setShowDeleteModal(false)
             setCategoryToDelete(null)
         } catch (error) {
@@ -199,7 +233,20 @@ export function Categoryslist() {
                     </div>
                 )}
 
-                {data.length === 0 && !loading && !error && (
+                {filteredCategories.length > 0 && (
+                    <Pagination
+                        currentPage={currentPage}
+                        totalPages={totalPages}
+                        totalCount={totalCount}
+                        pageSize={pageSize}
+                        onPageChange={handlePageChange}
+                        onPageSizeChange={handlePageSizeChange}
+                        loading={loading}
+                        itemLabel="categories"
+                    />
+                )}
+
+                {totalCount === 0 && !loading && !error && (
                     <EmptyState
                         icon={
                             <div className="flex justify-center">
@@ -221,7 +268,7 @@ export function Categoryslist() {
                     />
                 )}
 
-                {data.length > 0 && filteredCategories.length === 0 && searchTerm && (
+                {totalCount > 0 && filteredCategories.length === 0 && searchTerm && (
                     <EmptyState
                         icon={<Search size={48} className="text-gray-400" />}
                         title="No Results Found"

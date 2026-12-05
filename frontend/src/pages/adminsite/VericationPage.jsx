@@ -7,6 +7,9 @@ import EmptyState from '../../components/admincompo/EmptyState';
 import LoadingSpinner from '../../components/admincompo/LoadingSpinner';
 import TabNavigation from '../../components/admincompo/TabNavigation';
 import { ConfirmationModal } from '../../components/admincompo/serviceCom/ConfirmationModal';
+import Pagination from '../../components/common/Pagination';
+
+
 
 function VerificationPage() {
     const [pendingRequests, setPendingRequests] = useState([]);
@@ -18,23 +21,72 @@ function VerificationPage() {
     const [confirmModalOpen, setConfirmModalOpen] = useState(false);
     const [confirmAction, setConfirmAction] = useState(null);
 
+    const [pendingCurrentPage, setPendingCurrentPage] = useState(1);
+    const [allCurrentPage, setAllCurrentPage] = useState(1);
+
+    const [pendingTotalCount, setPendingTotalCount] = useState(0);
+    const [allTotalCount, setAllTotalCount] = useState(0);
+
+    const [pendingTotalPages, setPendingTotalPages] = useState(1);
+    const [allTotalPages, setAllTotalPages] = useState(1);
+
+    const [pageSize, setPageSize] = useState(3);
+
     useEffect(() => {
         fetchRequests();
     }, []);
 
-    const fetchRequests = async () => {
+    const fetchRequests = async (
+        pendingPage = 1,
+        allPage = 1,
+        size = pageSize
+    ) => {
         try {
             setLoading(true);
+
             const [pendingResponse, allResponse] = await Promise.all([
-                apiClient.get('adminsite/pending-requests/'),
-                apiClient.get('adminsite/all-requests/')
+                apiClient.get('adminsite/pending-requests/', {
+                    params: {
+                        page: pendingPage,
+                        page_size: size
+                    }
+                }),
+                apiClient.get('adminsite/all-requests/', {
+                    params: {
+                        page: allPage,
+                        page_size: size
+                    }
+                })
             ]);
-            
-            setPendingRequests(pendingResponse.data);
-            setAllRequests(allResponse.data);
+
+            const pendingData = pendingResponse.data;
+            const allData = allResponse.data;
+
+            setPendingRequests(
+                Array.isArray(pendingData.results) ? pendingData.results : []
+            );
+
+            setAllRequests(
+                Array.isArray(allData.results) ? allData.results : []
+            );
+
+            setPendingTotalCount(pendingData.count || 0);
+            setAllTotalCount(allData.count || 0);
+
+            setPendingTotalPages(
+                Math.max(1, Math.ceil((pendingData.count || 0) / size))
+            );
+
+            setAllTotalPages(
+                Math.max(1, Math.ceil((allData.count || 0) / size))
+            );
+
+            setPendingCurrentPage(pendingPage);
+            setAllCurrentPage(allPage);
+            setPageSize(size);
+
         } catch (error) {
             console.error('Failed to fetch requests:', error);
-           
             alert('Failed to fetch requests. Please try again.');
         } finally {
             setLoading(false);
@@ -72,6 +124,18 @@ function VerificationPage() {
         setConfirmModalOpen(true);
     };
 
+    const handlePendingPageChange = (page) => {
+        fetchRequests(page, allCurrentPage, pageSize);
+    };
+
+    const handleAllPageChange = (page) => {
+        fetchRequests(pendingCurrentPage, page, pageSize);
+    };
+
+    const handlePageSizeChange = (size) => {
+        fetchRequests(1, 1, size);
+    };
+
     const handleConfirmAction = () => {
         if (!confirmAction) return;
 
@@ -99,18 +163,32 @@ function VerificationPage() {
         {
             id: 'pending',
             label: 'Pending Requests',
-            count: pendingRequests.length
+            count: pendingTotalCount
         },
         {
             id: 'all',
             label: 'Verified Requests',
-            count: allRequests.length
+            count: allTotalCount
         }
     ];
 
     const renderRequestsList = () => {
-        const requests = activeTab === 'pending' ? pendingRequests : allRequests;
-        const showActions = activeTab === 'pending';
+        const isPendingTab = activeTab === 'pending';
+
+        const requests = isPendingTab ? pendingRequests : allRequests;
+        const showActions = isPendingTab;
+
+        const totalCount = isPendingTab
+            ? pendingTotalCount
+            : allTotalCount;
+
+        const currentPage = isPendingTab
+            ? pendingCurrentPage
+            : allCurrentPage;
+
+        const totalPages = isPendingTab
+            ? pendingTotalPages
+            : allTotalPages;
 
         if (loading) {
             return <LoadingSpinner text="Loading requests..." />;
@@ -118,12 +196,16 @@ function VerificationPage() {
 
         if (requests.length === 0) {
             return (
-                <EmptyState 
-                    icon={activeTab === 'pending' ? '📋' : '📄'}
-                    title={activeTab === 'pending' ? 'No pending requests' : 'No requests found'}
+                <EmptyState
+                    icon={isPendingTab ? '📋' : '📄'}
+                    title={
+                        isPendingTab
+                            ? 'No pending requests'
+                            : 'No requests found'
+                    }
                     description={
-                        activeTab === 'pending' 
-                            ? 'All verification requests have been processed.' 
+                        isPendingTab
+                            ? 'All verification requests have been processed.'
                             : 'No verification requests have been submitted yet.'
                     }
                 />
@@ -142,6 +224,21 @@ function VerificationPage() {
                         showActions={showActions}
                     />
                 ))}
+
+                <Pagination
+                    currentPage={currentPage}
+                    totalPages={totalPages}
+                    totalCount={totalCount}
+                    pageSize={pageSize}
+                    onPageChange={
+                        isPendingTab
+                            ? handlePendingPageChange
+                            : handleAllPageChange
+                    }
+                    onPageSizeChange={handlePageSizeChange}
+                    loading={loading}
+                    itemLabel="verification requests"
+                />
             </div>
         );
     };

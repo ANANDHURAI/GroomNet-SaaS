@@ -40,6 +40,9 @@ from django.db import transaction
 import logging
 User = get_user_model()
 logger = logging.getLogger(__name__)
+from rest_framework.pagination import PageNumberPagination
+from authservice.pagination import GroomNetPagination
+
 
 
 class PendingBarbersRequestsView(APIView):
@@ -72,13 +75,18 @@ class PendingBarbersRequestsView(APIView):
                     'profile_image': self.get_full_url(request, req.profile_image),
                 })
 
-            return Response(data, status=status.HTTP_200_OK)
+            paginator = GroomNetPagination()
+            page = paginator.paginate_queryset(data, request, view=self)
+
+            return paginator.get_paginated_response(page)
 
         except Exception as e:
             logger.error(f"Error fetching pending requests: {str(e)}")
             return Response({
                 'error': 'Failed to fetch pending requests'
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
 
 
 class AllBarbersRequestsView(APIView):
@@ -93,7 +101,10 @@ class AllBarbersRequestsView(APIView):
         try:
             all_requests = BarberRequest.objects.filter(
                 registration_step__in=[
-                    'documents_uploaded', 'under_review', 'completed']
+                    'documents_uploaded',
+                    'under_review',
+                    'completed'
+                ]
             ).select_related('user').order_by('-created_at')
 
             data = []
@@ -112,13 +123,18 @@ class AllBarbersRequestsView(APIView):
                     'admin_comment': req.admin_comment,
                 })
 
-            return Response(data, status=status.HTTP_200_OK)
+            paginator = GroomNetPagination()
+            page = paginator.paginate_queryset(data, request, view=self)
+
+            return paginator.get_paginated_response(page)
 
         except Exception as e:
             logger.error(f"Error fetching all requests: {str(e)}")
             return Response({
                 'error': 'Failed to fetch requests'
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
 
 
 class BarberApprovalActionView(APIView):

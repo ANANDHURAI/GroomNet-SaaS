@@ -8,7 +8,7 @@ import { ErrorMessage } from '../../components/admincompo/categoryCom/ErrorMessa
 import { ServiceCard } from '../../components/admincompo/serviceCom/ServiceCard'
 import { ServiceForm } from '../../components/admincompo/serviceCom/ServiceForm'
 import { ConfirmationModal } from '../../components/admincompo/serviceCom/ConfirmationModal'
-
+import Pagination from '../../components/common/Pagination';
 
 
 
@@ -34,38 +34,89 @@ export function Servicelist() {
         image: null
     })
 
+    const [currentPage, setCurrentPage] = useState(1);
+    const [pageSize, setPageSize] = useState(3);
+    const [totalPages, setTotalPages] = useState(1);
+    const [totalCount, setTotalCount] = useState(0);
+
     useEffect(() => {
         fetchCategories()
         fetchServices()
     }, [])
 
-    const fetchServices = async () => {
+    const fetchServices = async (page = 1, size = pageSize) => {
         try {
-            setLoading(true)
-            setError(null)
-            const response = await apiClient.get('/adminsite/services/')
-            setData(response.data || [])
+            setLoading(true);
+            setError(null);
+
+            const response = await apiClient.get('/adminsite/services/', {
+                params: {
+                    page: page,
+                    page_size: size
+                }
+            });
+
+            const responseData = response.data;
+
+            const services = Array.isArray(responseData)
+                ? responseData
+                : Array.isArray(responseData.results)
+                    ? responseData.results
+                    : [];
+
+            const count = Array.isArray(responseData)
+                ? responseData.length
+                : (responseData.count || 0);
+
+            setData(services);
+            setTotalCount(count);
+            setTotalPages(Math.max(1, Math.ceil(count / size)));
+            setCurrentPage(page);
+            setPageSize(size);
+
         } catch (error) {
-            console.error('Error fetching services:', error)
-            if (error.response?.status === 404) {
-                setData([])
-            } else {
-                setError('Failed to fetch services')
-            }
+            console.error('Error fetching services:', error);
+            setData([]);
+            setTotalCount(0);
+            setTotalPages(1);
+            setError('Failed to fetch services');
         } finally {
-            setLoading(false)
+            setLoading(false);
         }
-    }
+    };
 
     const fetchCategories = async () => {
         try {
-            const response = await apiClient.get('/adminsite/categories/')
-            setCategories(response.data?.filter(cat => !cat.is_blocked) || [])
+            const response = await apiClient.get('/adminsite/categories/', {
+                params: {
+                    page: 1,
+                    page_size: 100
+                }
+            });
+
+            const responseData = response.data;
+
+            const categoryList = Array.isArray(responseData)
+                ? responseData
+                : Array.isArray(responseData.results)
+                    ? responseData.results
+                    : [];
+
+            setCategories(categoryList.filter(cat => !cat.is_blocked));
+
         } catch (error) {
-            console.error('Error fetching categories:', error)
-            setCategories([])
+            console.error('Error fetching categories:', error);
+            setCategories([]);
         }
-    }
+    };
+
+    const handlePageChange = (page) => {
+        fetchServices(page, pageSize);
+    };
+
+    const handlePageSizeChange = (size) => {
+        fetchServices(1, size);
+    };
 
     const validateForm = () => {
         const errors = {}
@@ -191,20 +242,22 @@ export function Servicelist() {
     }
 
     const filteredServices = data.filter(service => {
-        const matchesSearch = service.name.toLowerCase().includes(searchTerm.toLowerCase())
-        const matchesCategory = filterCategory === '' || 
+        const matchesSearch = service.name.toLowerCase().includes(searchTerm.toLowerCase());
+
+        const matchesCategory = filterCategory === '' ||
             (service.category?.id && service.category.id.toString() === filterCategory) ||
-            (service.category && service.category.toString() === filterCategory)
-        
-        let matchesStatus = true
+            (service.category && service.category.toString() === filterCategory);
+
+        let matchesStatus = true;
+
         if (filterStatus === 'blocked') {
-            matchesStatus = service.is_blocked
+            matchesStatus = service.is_blocked;
         } else if (filterStatus === 'unblocked') {
-            matchesStatus = !service.is_blocked
+            matchesStatus = !service.is_blocked;
         }
-        
-        return matchesSearch && matchesCategory && matchesStatus
-    })
+
+        return matchesSearch && matchesCategory && matchesStatus;
+    });
 
     if (loading) {
         return (
@@ -303,6 +356,18 @@ export function Servicelist() {
                             />
                         ))}
                     </div>
+                )}
+                {totalCount > 0 && (
+                    <Pagination
+                        currentPage={currentPage}
+                        totalPages={totalPages}
+                        totalCount={totalCount}
+                        pageSize={pageSize}
+                        onPageChange={handlePageChange}
+                        onPageSizeChange={handlePageSizeChange}
+                        loading={loading}
+                        itemLabel="services"
+                    />
                 )}
 
                 <Modal 
