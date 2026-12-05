@@ -512,7 +512,6 @@ class AdminWalletView(APIView):
 
 
 
-
 def get_period_range(period: str):
     now = timezone.now()
 
@@ -540,67 +539,73 @@ def get_period_range(period: str):
     return start, end
 
 
-
-
-
-
 class AdminWalletTransactionHistoryView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
         period = request.query_params.get("period", "all")
+        all_transactions = AdminWalletTransaction.objects.all()
 
-        queryset = AdminWalletTransaction.objects.all()
+        all_time_count = all_transactions.count()
+        queryset = all_transactions
 
-        # filter by period
         if period != "all":
             start, end = get_period_range(period)
+
             if start and end:
-                queryset = queryset.filter(created_at__gte=start, created_at__lt=end)
+                queryset = queryset.filter(
+                    created_at__gte=start,
+                    created_at__lt=end
+                )
 
         queryset = queryset.order_by("-created_at")
 
-        # statistics using database aggregation
         stats = queryset.aggregate(
             total_income=Sum(
                 Case(
-                    When(~Q(note__icontains="payout") & ~Q(note__icontains="refund"),
-                         then="amount"),
+                    When(
+                        ~Q(note__icontains="payout") &
+                        ~Q(note__icontains="refund"),
+                        then="amount"
+                    ),
                     default=Value(0),
-                    output_field=DecimalField(),
+                    output_field=DecimalField()
                 )
             ),
             total_expense=Sum(
                 Case(
-                    When(Q(note__icontains="payout") | Q(note__icontains="refund"),
-                         then="amount"),
+                    When(
+                        Q(note__icontains="payout") |
+                        Q(note__icontains="refund"),
+                        then="amount"
+                    ),
                     default=Value(0),
-                    output_field=DecimalField(),
+                    output_field=DecimalField()
                 )
             ),
-            transaction_count=Sum(Value(1), output_field=DecimalField()),
+            transaction_count=Count("id")
         )
 
         total_income = abs(stats["total_income"] or 0)
         total_expense = abs(stats["total_expense"] or 0)
 
-        serializer = AdminWalletTransactionSerializer(queryset, many=True)
+        paginator = GroomNetPagination()
+        page = paginator.paginate_queryset(queryset, request, view=self)
 
-        return Response(
-            {
-                "history": serializer.data,
-                "statistics": {
-                    "total_income": total_income,
-                    "total_expense": total_expense,
-                    "net_amount": total_income - total_expense,
-                    "transaction_count": queryset.count(),
-                    "period": period,
-                },
-            },
-            status=status.HTTP_200_OK,
-        )
-        
-        
+        serializer = AdminWalletTransactionSerializer(page, many=True)
+
+        response = paginator.get_paginated_response(serializer.data)
+        response.data["statistics"] = {
+            "total_income": total_income,
+            "total_expense": total_expense,
+            "net_amount": total_income - total_expense,
+            "transaction_count": stats["transaction_count"],
+            "period": period
+        }
+
+        response.data["all_time_count"] = all_time_count
+
+        return response    
         
         
 
@@ -701,19 +706,33 @@ class AdminServiceRequestListView(generics.ListAPIView):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        if not self.request.user.user_type == 'admin':
+        if self.request.user.user_type != 'admin':
             return ServiceRequestModel.objects.none()
 
-        queryset = ServiceRequestModel.objects.all()
-        status_filter = self.request.query_params.get('status', None)
-        category_filter = self.request.query_params.get('category', None)
+        queryset = ServiceRequestModel.objects.select_related(
+            'barber',
+            'category',
+            'approved_by'
+        ).all()
 
-        if status_filter:
+        status_filter = self.request.query_params.get('status')
+        if status_filter and status_filter != 'all':
             queryset = queryset.filter(status=status_filter)
+
+        category_filter = self.request.query_params.get('category')
         if category_filter:
             queryset = queryset.filter(category_id=category_filter)
 
-        return queryset
+        search_term = self.request.query_params.get('search', '').strip()
+
+        if search_term:
+            queryset = queryset.filter(
+                Q(name__icontains=search_term) |
+                Q(barber__name__icontains=search_term) |
+                Q(barber__email__icontains=search_term)
+            )
+
+        return queryset.order_by('-created_at')
 
 
 class AdminServiceRequestDetailView(generics.RetrieveAPIView):

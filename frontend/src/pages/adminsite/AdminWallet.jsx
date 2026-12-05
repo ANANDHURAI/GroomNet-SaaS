@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import apiClient from '../../slices/api/apiIntercepters';
 import AdminSidebar from '../../components/admincompo/AdminSidebar';
 import { Calendar, Wallet, Activity, Filter, TrendingUp, TrendingDown } from 'lucide-react';
+import Pagination from '../../components/common/Pagination'
+
 
 function AdminWallet() {
     const [walletData, setWalletData] = useState(null);
@@ -17,14 +19,21 @@ function AdminWallet() {
         transactionCount: 0
     });
 
+    const [currentPage, setCurrentPage] = useState(1);
+    const [pageSize, setPageSize] = useState(5);
+    const [totalPages, setTotalPages] = useState(1);
+    const [totalCount, setTotalCount] = useState(0);
+    const [allTimeCount, setAllTimeCount] = useState(0);
+    const [thisMonthCount, setThisMonthCount] = useState(0);
+    const [transactionLoading, setTransactionLoading] = useState(false);
+
     useEffect(() => {
         fetchWalletData();
-        fetchPaymentHistory();
     }, []);
 
     useEffect(() => {
-        filterTransactionsByPeriod();
-    }, [paymentHistory, selectedPeriod]);
+        fetchPaymentHistory(1, pageSize);
+    }, [selectedPeriod]);
 
     const fetchWalletData = async () => {
         try {
@@ -39,18 +48,58 @@ function AdminWallet() {
         }
     };
 
-    const fetchPaymentHistory = async () => {
+    const fetchPaymentHistory = async (page = 1, size = pageSize) => {
         try {
-            const res = await apiClient.get('/adminsite/admin-wallet/transactions/');
-            const rawHistory = res.data.history || [];
-            const uniqueHistory = Array.from(
-                new Map(rawHistory.map(item => [item.id, item])).values()
+            setTransactionLoading(true);
+
+            const res = await apiClient.get(
+                '/adminsite/admin-wallet/transactions/',
+                {
+                    params: {
+                        period: selectedPeriod,
+                        page: page,
+                        page_size: size
+                    }
+                }
             );
-            
-            setPaymentHistory(uniqueHistory);
+
+            const data = res.data;
+
+            setPaymentHistory(data.results || []);
+
+            setTotalCount(data.count || 0);
+            setAllTimeCount(data.all_time_count || 0);
+            setThisMonthCount(data.this_month_count || 0);
+
+            setTotalPages(
+                Math.max(1, Math.ceil((data.count || 0) / size))
+            );
+
+            setCurrentPage(page);
+            setPageSize(size);
+
+            const stats = data.statistics || {};
+
+            setPeriodStats({
+                totalIncome: Number(stats.total_income || 0),
+                totalExpense: Number(stats.total_expense || 0),
+                netAmount: Number(stats.net_amount || 0),
+                transactionCount: Number(stats.transaction_count || 0)
+            });
+
         } catch (err) {
-            console.error("Error fetching payment history", err);
+            console.error("Error fetching payment history:", err);
+        } finally {
+            setTransactionLoading(false);
         }
+    };
+
+    const handlePageChange = (page) => {
+        fetchPaymentHistory(page, pageSize);
+    };
+
+    const handlePageSizeChange = (size) => {
+        fetchPaymentHistory(1, size);
     };
 
     const getDateRangeForPeriod = (period) => {
@@ -212,7 +261,7 @@ function AdminWallet() {
                                     <h2 className="text-xl font-semibold text-gray-800">Total Transactions</h2>
                                 </div>
                                 <p className="text-3xl font-bold text-gray-800 mb-2">
-                                    {paymentHistory.length}
+                                    {allTimeCount}
                                 </p>
                                 <p className="text-sm text-gray-600">All time transactions</p>
                             </div>
@@ -225,15 +274,7 @@ function AdminWallet() {
                                     <h2 className="text-xl font-semibold text-gray-800">This Month</h2>
                                 </div>
                                 <p className="text-3xl font-bold text-gray-800 mb-2">
-                                    {(() => {
-                                        const monthlyTransactions = paymentHistory.filter(txn => {
-                                            const txnDate = new Date(txn.created_at);
-                                            const now = new Date();
-                                            return txnDate.getMonth() === now.getMonth() && 
-                                                   txnDate.getFullYear() === now.getFullYear();
-                                        });
-                                        return monthlyTransactions.length;
-                                    })()}
+                                    {thisMonthCount}
                                 </p>
                                 <p className="text-sm text-gray-600">Monthly transactions</p>
                             </div>
@@ -319,7 +360,7 @@ function AdminWallet() {
                                 <strong>Showing transactions for:</strong> {getPeriodLabel()} 
                                 {selectedPeriod !== 'all' && (
                                     <span className="ml-2">
-                                        ({filteredHistory.length} of {paymentHistory.length} total transactions)
+                                        {totalCount} of {allTimeCount} total transactions
                                     </span>
                                 )}
                             </div>
@@ -335,13 +376,13 @@ function AdminWallet() {
                                         </h3>
                                     </div>
                                     <span className="text-sm text-gray-600">
-                                        {filteredHistory.length} transactions
+                                            {totalCount} transactions
                                     </span>
                                 </div>
                             </div>
 
                             <div className="p-6">
-                                {filteredHistory.length === 0 ? (
+                                {paymentHistory.length === 0 ? (
                                     <div className="text-center py-12">
                                         <Calendar className="w-16 h-16 text-gray-300 mx-auto mb-4" />
                                         <div className="text-gray-500 text-lg mb-2">
@@ -358,7 +399,7 @@ function AdminWallet() {
                                     </div>
                                 ) : (
                                     <div className="space-y-4">
-                                        {filteredHistory.map((txn) => {
+                                        {paymentHistory.map((txn) => {
                                             const isExpense = txn.note?.toLowerCase().includes('payout') ||
                                                             txn.note?.toLowerCase().includes('refund');
                                             const amountClass = isExpense ? 'text-red-600' : 'text-green-600';
@@ -399,7 +440,20 @@ function AdminWallet() {
                                     </div>
                                 )}
                             </div>
+                            
                         </div>
+                            {totalCount > 0 && (
+                                <Pagination
+                                    currentPage={currentPage}
+                                    totalPages={totalPages}
+                                    totalCount={totalCount}
+                                    pageSize={pageSize}
+                                    onPageChange={handlePageChange}
+                                    onPageSizeChange={handlePageSizeChange}
+                                    loading={transactionLoading}
+                                    itemLabel="transactions"
+                                />
+                            )}
                     </div>
                 </div>
             </div>

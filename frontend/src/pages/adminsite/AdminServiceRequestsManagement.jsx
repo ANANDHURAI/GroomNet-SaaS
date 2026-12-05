@@ -6,15 +6,11 @@ import {
   CheckCircle,
   XCircle,
   Clock,
-  User,
   Calendar,
-  DollarSign,
-  Timer,
-  MessageSquare
 } from 'lucide-react';
 import apiClient from '../../slices/api/apiIntercepters';
 import AdminSidebar from '../../components/admincompo/AdminSidebar';
-
+import Pagination from '../../components/common/Pagination';
 
 const AdminServiceRequestsManagement = () => {
   const [serviceRequests, setServiceRequests] = useState([]);
@@ -32,23 +28,72 @@ const AdminServiceRequestsManagement = () => {
   const [categoryFilter, setCategoryFilter] = useState('');
   const [stats, setStats] = useState({});
 
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(3);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+
   useEffect(() => {
-    fetchServiceRequests();
     fetchStats();
     fetchCategories();
-  }, [statusFilter, categoryFilter]);
+  }, []);
 
-  const fetchServiceRequests = async () => {
+  useEffect(() => {
+    const debounce = setTimeout(() => {
+      fetchServiceRequests(1, pageSize);
+    }, 300);
+
+    return () => clearTimeout(debounce);
+  }, [searchTerm, statusFilter, categoryFilter]);
+
+  const fetchServiceRequests = async (page = 1, size = pageSize) => {
     try {
       setLoading(true);
-      const params = new URLSearchParams();
-      if (statusFilter !== 'all') params.append('status', statusFilter);
-      if (categoryFilter) params.append('category', categoryFilter);
-      const response = await apiClient.get(`/adminsite/service-requests/?${params}`);
-      setServiceRequests(response.data);
+
+      const params = {
+        page,
+        page_size: size,
+      };
+
+      if (statusFilter !== 'all') {
+        params.status = statusFilter;
+      }
+
+      if (categoryFilter) {
+        params.category = categoryFilter;
+      }
+
+      if (searchTerm.trim()) {
+        params.search = searchTerm.trim();
+      }
+
+      const response = await apiClient.get(
+        '/adminsite/service-requests/',
+        { params }
+      );
+
+      const responseData = response.data;
+
+      const requests = Array.isArray(responseData)
+        ? responseData
+        : responseData.results || [];
+
+      const count = Array.isArray(responseData)
+        ? responseData.length
+        : responseData.count || 0;
+
+      setServiceRequests(requests);
+      setTotalCount(count);
+      setTotalPages(Math.max(1, Math.ceil(count / size)));
+      setCurrentPage(page);
+      setPageSize(size);
       setError('');
+
     } catch (error) {
       console.error('Error fetching service requests:', error);
+      setServiceRequests([]);
+      setTotalCount(0);
+      setTotalPages(1);
       setError('Failed to load service requests');
     } finally {
       setLoading(false);
@@ -67,9 +112,20 @@ const AdminServiceRequestsManagement = () => {
   const fetchCategories = async () => {
     try {
       const response = await apiClient.get('/adminsite/categories/');
-      setCategories(response.data);
+
+      const responseData = response.data;
+
+      const categoryList = Array.isArray(responseData)
+        ? responseData
+        : Array.isArray(responseData.results)
+          ? responseData.results
+          : [];
+
+      setCategories(categoryList);
+
     } catch (error) {
       console.error('Error fetching categories:', error);
+      setCategories([]);
     }
   };
 
@@ -83,7 +139,7 @@ const AdminServiceRequestsManagement = () => {
 
       await apiClient.post(endpoint, { admin_notes: adminNotes });
 
-      await fetchServiceRequests();
+      await fetchServiceRequests(1, pageSize);
       await fetchStats();
       setShowActionModal(false);
       setSelectedRequest(null);
@@ -95,6 +151,14 @@ const AdminServiceRequestsManagement = () => {
     } finally {
       setProcessing(false);
     }
+  };
+
+  const handlePageChange = (page) => {
+    fetchServiceRequests(page, pageSize);
+  };
+
+  const handlePageSizeChange = (size) => {
+    fetchServiceRequests(1, size);
   };
 
   const openActionModal = (request, action) => {
@@ -122,10 +186,7 @@ const AdminServiceRequestsManagement = () => {
     );
   };
 
-  const filteredRequests = serviceRequests.filter(request =>
-    request.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    request.barber_name.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredRequests = serviceRequests;
 
   return (
     <div className="flex min-h-screen bg-gray-50">
@@ -226,6 +287,18 @@ const AdminServiceRequestsManagement = () => {
                 </table>
               </div>
             </div>
+          )}
+          {!loading && totalCount > 0 && (
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalCount={totalCount}
+              pageSize={pageSize}
+              onPageChange={handlePageChange}
+              onPageSizeChange={handlePageSizeChange}
+              loading={loading}
+              itemLabel="service requests"
+            />
           )}
 
           {showDetailModal && selectedRequest && (
