@@ -612,9 +612,11 @@ class CouponViewSet(ModelViewSet):
 
 class AdminComplaintListView(generics.ListAPIView):
     permission_classes = [IsAuthenticated]
-    queryset = Complaints.objects.all().order_by('-created_at')
+    queryset = Complaints.objects.select_related(
+        'user', 'booking'
+    ).all().order_by('-created_at')
     serializer_class = ComplaintSerializer
-
+    
 
 class AdminComplaintStatusUpdateView(APIView):
     permission_classes = [IsAuthenticated]

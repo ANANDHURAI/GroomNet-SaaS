@@ -101,9 +101,6 @@ class PaymentModel(models.Model):
 
 
 
-
-
-
 class CustomerWallet(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="user_wallet")
     amount = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
@@ -114,10 +111,6 @@ class CustomerWallet(models.Model):
         return f"{self.user.name}'s Wallet - Balance: ₹{self.account_total_balance}"
 
 
-
-
-
-
 class CustomerWalletTransaction(models.Model):
     wallet = models.ForeignKey(CustomerWallet, on_delete=models.CASCADE, related_name="transactions")
     amount = models.DecimalField(max_digits=10, decimal_places=2)
@@ -126,9 +119,6 @@ class CustomerWalletTransaction(models.Model):
 
     def __str__(self):
         return f"₹{self.amount} on {self.created_at.strftime('%Y-%m-%d')} - {self.note or 'No note'}"
-
-
-
 
 
 
@@ -161,10 +151,6 @@ class Complaints(models.Model):
 
     def __str__(self):
         return f"{self.complaint_name} ({self.user.name}) - {self.complaint_status}"
-
-
-
-
 
 
 class Rating(models.Model):

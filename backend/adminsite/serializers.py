@@ -2,6 +2,11 @@ from rest_framework import serializers
 from authservice.models import User 
 from .models import CategoryModel , ServiceModel , AdminWallet , Coupon ,AdminWalletTransaction , ServiceRequestModel
 from customersite.models import Complaints
+from django.contrib.auth import get_user_model
+
+User = get_user_model()
+
+
 
 class UsersListSerializer(serializers.ModelSerializer):
     profileimage_url = serializers.SerializerMethodField()
@@ -55,8 +60,6 @@ class CategorySerializer(serializers.ModelSerializer):
 
 
 
-
-
 class ServiceSerializer(serializers.ModelSerializer):
     category_name = serializers.CharField(source='category.name', read_only=True)
     category_details = CategorySerializer(source='category', read_only=True)
@@ -99,6 +102,7 @@ class AdminWalletSerializer(serializers.ModelSerializer):
         fields = ['id', 'total_earnings', 'last_updated', 'amount']
         read_only_fields = ['id', 'last_updated']
 
+
 class CouponSerializer(serializers.ModelSerializer):
     service_name = serializers.CharField(source='service.name', read_only=True)
 
@@ -115,7 +119,15 @@ class CouponSerializer(serializers.ModelSerializer):
         ]
 
 
+class ComplaintUserSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User 
+        fields = ['id', 'name', 'email', 'phone']
+
+
 class ComplaintSerializer(serializers.ModelSerializer):
+    user = ComplaintUserSerializer(read_only=True)
+
     class Meta:
         model = Complaints
         fields = '__all__'
