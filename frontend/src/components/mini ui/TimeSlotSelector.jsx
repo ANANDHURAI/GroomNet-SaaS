@@ -15,11 +15,29 @@ export const TimeSlotSelector = ({ selectedDate, onSlotsSelect, selectedSlots })
 
   const fetchExistingSlotsForDate = async () => {
     setLoading(true);
+
     try {
       setExistingSlots([]);
-      const response = await apiClient.get(`/barbersite/barber-slots/?date=${selectedDate}`);
-      console.log(`Fetched slots for ${selectedDate}:`, response.data);
-      setExistingSlots(response.data || []);
+
+      const response = await apiClient.get('/barbersite/barber-slots/', {
+        params: {
+          date: selectedDate,
+          page: 1,
+          page_size: 100
+        }
+      });
+
+      const data = response.data;
+      const slots = Array.isArray(data)
+        ? data
+        : Array.isArray(data.results)
+          ? data.results
+          : [];
+
+      console.log(`Fetched slots for ${selectedDate}:`, slots);
+
+      setExistingSlots(slots);
+
     } catch (error) {
       console.error('Error fetching existing slots:', error);
       setExistingSlots([]);

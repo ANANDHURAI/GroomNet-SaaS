@@ -28,7 +28,7 @@ from .serializers import PortfolioSerializer, BarberServiceSerializer, WalletTra
 from .models import Portfolio, WalletTransaction
 from authservice.pagination import GroomNetPagination
 logger = logging.getLogger(__name__)
-
+from django.utils import timezone
 
 
 
@@ -165,16 +165,31 @@ class BarberSlotViewSet(viewsets.ViewSet):
 
     def list(self, request):
         date_filter = request.query_params.get('date')
+        upcoming = request.query_params.get('upcoming')
 
-        slots = BarberSlot.objects.filter(barber=request.user)
+        slots = BarberSlot.objects.filter(
+            barber=request.user
+        )
 
         if date_filter:
             slots = slots.filter(date=date_filter)
 
+        if upcoming == 'true':
+            slots = slots.filter(
+                date__gte=timezone.localdate()
+            )
         slots = slots.order_by('date', 'start_time')
 
-        serializer = BarberSlotSerializer(slots, many=True)
-        return Response(serializer.data)
+        paginator = GroomNetPagination()
+        page = paginator.paginate_queryset(
+            slots,
+            request,
+            view=self
+        )
+
+        serializer = BarberSlotSerializer(page, many=True)
+
+        return paginator.get_paginated_response(serializer.data)
 
     def retrieve(self, request, pk=None):
         slot = get_object_or_404(BarberSlot, id=pk, barber=request.user)

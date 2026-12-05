@@ -3,28 +3,39 @@ import { Button } from "./Button";
 import { useState } from "react";
 import { X } from "lucide-react";
 import apiClient from "../../slices/api/apiIntercepters";
+import Pagination from "../common/Pagination";
 
-export const MySlots = ({ slots, onCancelSlot, onRefetch }) => {
-  const [loading, setLoading] = useState(false);
+
+export const MySlots = ({ slots,
+  onCancelSlot,
+  onRefetch,
+  currentPage,
+  totalPages,
+  totalCount,
+  pageSize,
+  onPageChange,
+  onPageSizeChange,
+  loading: slotsLoading, }) => {
+  const [cancellingSlotId, setCancellingSlotId] = useState(null);
   const [error, setError] = useState(null);
 
   const handleCancelSlot = async (slotId) => {
-    setLoading(true);
+    setCancellingSlotId(slotId);
     setError(null);
-    
+
     try {
       await apiClient.delete(`/barbersite/barber-slots/${slotId}/cancel/`);
       onCancelSlot(slotId);
-      onRefetch();
+      onRefetch(1);
     } catch (error) {
       console.error('Error cancelling slot:', error);
-      
+
       let errorMessage = 'Failed to cancel slot. Please try again.';
-      
+
       if (error.response) {
         const status = error.response.status;
         const data = error.response.data;
-        
+
         switch (status) {
           case 403:
             errorMessage = data.error || 'This slot cannot be cancelled.';
@@ -39,12 +50,11 @@ export const MySlots = ({ slots, onCancelSlot, onRefetch }) => {
             errorMessage = data.error || errorMessage;
         }
       }
-      
-      setError(errorMessage);
 
+      setError(errorMessage);
       setTimeout(() => setError(null), 5000);
     } finally {
-      setLoading(false);
+      setCancellingSlotId(null);
     }
   };
 
@@ -65,12 +75,18 @@ export const MySlots = ({ slots, onCancelSlot, onRefetch }) => {
     return `${hourNum - 12}:${minute} PM`;
   };
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  
-  const futureSlots = slots.filter(slot => new Date(slot.date) >= today);
+  if (slotsLoading) {
+    return (
+      <Card className="p-6">
+        <h3 className="text-lg font-semibold mb-4">My Slots</h3>
+        <p className="text-gray-500 text-center py-8">
+          Loading your slots...
+        </p>
+      </Card>
+    );
+  }
 
-  if (futureSlots.length === 0) {
+  if (slots.length === 0) {
     return (
       <Card className="p-6">
         <h3 className="text-lg font-semibold mb-4">My Slots</h3>
@@ -90,7 +106,7 @@ export const MySlots = ({ slots, onCancelSlot, onRefetch }) => {
       )}
       
       <div className="space-y-3">
-        {futureSlots.map((slot) => (
+        {slots.map((slot) => (
           <div key={slot.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
             <div>
               <div className="font-medium">{formatDate(slot.date)}</div>
@@ -105,14 +121,30 @@ export const MySlots = ({ slots, onCancelSlot, onRefetch }) => {
             <Button
               variant="danger"
               onClick={() => handleCancelSlot(slot.id)}
-              disabled={slot.is_booked || loading}
+              disabled={slot.is_booked || cancellingSlotId !== null}
             >
               <X className="w-4 h-4" />
-              {loading ? 'Cancelling...' : slot.is_booked ? 'Cannot Cancel' : 'Cancel'}
+              {cancellingSlotId === slot.id
+                ? 'Cancelling...'
+                : slot.is_booked
+                  ? 'Cannot Cancel'
+                  : 'Cancel'}
             </Button>
           </div>
         ))}
       </div>
+      {totalCount > 0 && (
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalCount={totalCount}
+          pageSize={pageSize}
+          onPageChange={onPageChange}
+          onPageSizeChange={onPageSizeChange}
+          loading={slotsLoading}
+          itemLabel="slots"
+        />
+      )}
     </Card>
   );
 };

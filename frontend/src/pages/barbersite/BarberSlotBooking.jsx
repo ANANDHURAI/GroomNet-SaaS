@@ -10,6 +10,9 @@ import { ChevronLeft, Check, Calendar } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import GlobalBookingNotifier from "../../components/notification/GlobalBookingNotifier";
 import { useBooking } from "../../contexts/BookingContext";
+import Pagination from "../../components/common/Pagination";
+
+
 
 export const BarberSlotBooking = () => {
   const [currentStep, setCurrentStep] = useState('date');
@@ -18,6 +21,12 @@ export const BarberSlotBooking = () => {
   const [mySlots, setMySlots] = useState([]);
   const [loading, setLoading] = useState(false);
 
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(5);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [slotsLoading, setSlotsLoading] = useState(false);
+
   const navigate = useNavigate();
   const location = useLocation();
   const { currentBooking, notification, setNotification } = useBooking();
@@ -25,15 +34,43 @@ export const BarberSlotBooking = () => {
   const isOnWorkingAreaPage = location.pathname.includes('/instant-booking');
 
   useEffect(() => {
-    fetchMySlots();
+    fetchMySlots(1, pageSize);
   }, []);
 
-  const fetchMySlots = async () => {
+  const fetchMySlots = async (
+    page = currentPage,
+    size = pageSize
+  ) => {
     try {
-      const response = await apiClient.get('/barbersite/barber-slots/');
-      setMySlots(response.data);
+      setSlotsLoading(true);
+
+      const response = await apiClient.get('/barbersite/barber-slots/', {
+        params: {
+          upcoming: 'true',
+          page,
+          page_size: size,
+        },
+      });
+
+      const data = response.data;
+      const slotsData = Array.isArray(data?.results)
+        ? data.results
+        : [];
+
+      const count = data?.count ?? slotsData.length;
+
+      setMySlots(slotsData);
+      setTotalCount(count);
+      setTotalPages(Math.max(1, Math.ceil(count / size)));
+      setCurrentPage(page);
+
     } catch (error) {
       console.error('Error fetching slots:', error);
+      setMySlots([]);
+      setTotalCount(0);
+      setTotalPages(1);
+    } finally {
+      setSlotsLoading(false);
     }
   };
 
@@ -63,16 +100,12 @@ export const BarberSlotBooking = () => {
           start_time: startTime,
           end_time: endTime    
         };
-        
-        console.log('Creating slot with data:', slotData); 
         return apiClient.post('/barbersite/barber-slots/create-slot/', slotData);
       });
       
       const results = await Promise.all(promises);
-      console.log('Slot creation results:', results);
-      
       setCurrentStep('success');
-      await fetchMySlots();
+      await fetchMySlots(1, pageSize);
       
       setSelectedSlots([]);
     } catch (error) {
@@ -160,10 +193,20 @@ export const BarberSlotBooking = () => {
             </Card>
           )}
 
-          <MySlots 
+          <MySlots
             slots={mySlots}
             onCancelSlot={handleCancelSlot}
             onRefetch={fetchMySlots}
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalCount={totalCount}
+            pageSize={pageSize}
+            onPageChange={(page) => fetchMySlots(page, pageSize)}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              fetchMySlots(1, size);
+            }}
+            loading={slotsLoading}
           />
         </div>
       </div>
