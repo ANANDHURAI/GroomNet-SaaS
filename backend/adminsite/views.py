@@ -245,8 +245,6 @@ class VerificationBarberDetailsView(APIView):
 
 
 
-
-
 class UsersListView(ListAPIView):
     serializer_class = UsersListSerializer
     permission_classes = [IsAuthenticated]
@@ -339,6 +337,7 @@ class UsersListView(ListAPIView):
         })
 
 
+
 class UserDetailView(RetrieveAPIView):
     queryset = User.objects.all()
     serializer_class = UsersListSerializer
@@ -346,14 +345,16 @@ class UserDetailView(RetrieveAPIView):
     lookup_field = 'id'
 
 
+
 class BarbersListView(ListAPIView):
     serializer_class = BarbersListSerializer
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
+       
         queryset = User.objects.filter(
             user_type='barber',
-            is_verified=True  
+            is_verified=True
         )
 
         search = self.request.query_params.get('search')
@@ -368,12 +369,63 @@ class BarbersListView(ListAPIView):
             )
 
         if is_active in ['true', 'false']:
-            queryset = queryset.filter(is_active=(is_active == 'true'))
+            queryset = queryset.filter(
+                is_active=(is_active == 'true')
+            )
 
         if is_blocked in ['true', 'false']:
-            queryset = queryset.filter(is_blocked=(is_blocked == 'true'))
+            queryset = queryset.filter(
+                is_blocked=(is_blocked == 'true')
+            )
 
         return queryset.distinct()
+
+    def list(self, request, *args, **kwargs):
+        all_barbers = User.objects.filter(
+            user_type='barber',
+            is_verified=True
+        )
+
+        current_month = timezone.localdate()
+
+        stats = all_barbers.aggregate(
+            total_users=Count('id'),
+            active_users=Count(
+                'id',
+                filter=Q(is_active=True, is_blocked=False)
+            ),
+            blocked_users=Count(
+                'id',
+                filter=Q(is_blocked=True)
+            ),
+            new_this_month=Count(
+                'id',
+                filter=Q(
+                    created_at__year=current_month.year,
+                    created_at__month=current_month.month
+                )
+            )
+        )
+
+        queryset = self.filter_queryset(self.get_queryset())
+
+        page = self.paginate_queryset(queryset)
+
+        if page is not None:
+            serializer = self.get_serializer(page, many=True)
+
+            response = self.get_paginated_response(serializer.data)
+            response.data['stats'] = stats
+
+            return response
+
+        serializer = self.get_serializer(queryset, many=True)
+
+        return Response({
+            'count': queryset.count(),
+            'results': serializer.data,
+            'stats': stats
+        })
 
 
 

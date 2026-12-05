@@ -4,7 +4,7 @@ import UserToggleButton from '../basics/UserToggleButton';
 import apiClient from '../../slices/api/apiIntercepters';
 import Pagination from '../common/Pagination';
 
-function TableList({ listname }) {
+function TableList({ listname, endpoint }) {
     const navigate = useNavigate();
 
     const [data, setData] = useState([]);
@@ -19,13 +19,15 @@ function TableList({ listname }) {
     const [statusFilter, setStatusFilter] = useState('all');
 
     const [currentPage, setCurrentPage] = useState(1);
-    const [pageSize, setPageSize] = useState(5);
+    const [pageSize, setPageSize] = useState(4);
     const [totalPages, setTotalPages] = useState(1);
     const [totalCount, setTotalCount] = useState(0);
 
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(false);
 
-    const fetchUsers = async (page = currentPage, size = pageSize) => {
+    const isBarberList = listname.toLowerCase().includes('barber');
+
+    const fetchUsers = async (page = 1, size = pageSize) => {
         try {
             setLoading(true);
 
@@ -47,27 +49,21 @@ function TableList({ listname }) {
                 params.is_blocked = 'true';
             }
 
-            const response = await apiClient.get(
-                '/adminsite/customers-list/',
-                { params }
-            );
+            const response = await apiClient.get(endpoint, { params });
 
             const responseData = response.data;
 
-            // Support both paginated and non-paginated responses
             const users = Array.isArray(responseData)
                 ? responseData
                 : Array.isArray(responseData.results)
                     ? responseData.results
                     : [];
 
+            const count = responseData.count ?? users.length;
+
             setData(users);
-            setTotalCount(responseData.count ?? users.length);
-            setTotalPages(
-                Math.max(1, Math.ceil(
-                    (responseData.count ?? users.length) / size
-                ))
-            );
+            setTotalCount(count);
+            setTotalPages(Math.max(1, Math.ceil(count / size)));
 
             if (responseData.stats) {
                 setStats(responseData.stats);
@@ -77,10 +73,12 @@ function TableList({ listname }) {
             setPageSize(size);
 
         } catch (error) {
-            console.error('Customers list load error:', error);
+            console.error('User list load error:', error);
+
             setData([]);
             setTotalCount(0);
             setTotalPages(1);
+
         } finally {
             setLoading(false);
         }
@@ -88,7 +86,7 @@ function TableList({ listname }) {
 
     useEffect(() => {
         fetchUsers(1, pageSize);
-    }, [searchTerm, statusFilter]);
+    }, [endpoint, searchTerm, statusFilter]);
 
     const handlePageChange = (page) => {
         fetchUsers(page, pageSize);
@@ -101,10 +99,7 @@ function TableList({ listname }) {
     const filteredData = data;
 
     const handleView = (id) => {
-        const userType = listname.toLowerCase().includes('barbers')
-            ? 'barbers'
-            : 'customer';
-
+        const userType = isBarberList ? 'barbers' : 'customer';
         navigate(`/${userType}-details/${id}`);
     };
 
@@ -388,7 +383,7 @@ function TableList({ listname }) {
                         onPageChange={handlePageChange}
                         onPageSizeChange={handlePageSizeChange}
                         loading={loading}
-                        itemLabel="customers"
+                        itemLabel={isBarberList ? 'barbers' : 'customers'}
                     />
                 </div>
             </div>

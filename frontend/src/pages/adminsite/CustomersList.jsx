@@ -9,7 +9,10 @@ function CustomersList() {
                 <AdminSidebar />
             </div>
 
-            <TableList listname="Customers List" />
+            <TableList
+                listname="Customers List"
+                endpoint="/adminsite/customers-list/"
+            />
         </div>
     );
 }
