@@ -318,20 +318,31 @@ class BarberAppointments(APIView):
 
 
 
-
-class CompletedAppointments(APIView):
+class CompletedAppointments(generics.GenericAPIView):
     permission_classes = [IsAuthenticated]
+    pagination_class = GroomNetPagination
 
     def get(self, request):
         if request.user.user_type != 'barber':
-            return Response({"detail": "Unauthorized access."}, status=403)
+            return Response(
+                {"detail": "Unauthorized access."},
+                status=403
+            )
 
         appointments = Booking.objects.filter(
             barber=request.user,
             status='COMPLETED'
         ).order_by('-completed_at')
 
+        booking_type = request.query_params.get('booking_type')
+
+        if booking_type and booking_type != 'ALL':
+            appointments = appointments.filter(
+                booking_type=booking_type
+            )
+
         data = []
+
         for booking in appointments:
             if booking.completed_at:
                 completed_time = localtime(booking.completed_at)
@@ -346,16 +357,20 @@ class CompletedAppointments(APIView):
                 'customer_name': booking.customer.name,
                 'date': date_str,
                 'time': time_str,
-                'address': f"{booking.address.street}, {booking.address.city}, {booking.address.pincode}",
+                'address': (
+                    f"{booking.address.street}, "
+                    f"{booking.address.city}, "
+                    f"{booking.address.pincode}"
+                ),
                 'price': float(booking.total_amount),
                 'phone': booking.customer.phone,
                 'service': booking.service.name,
                 'bookingType': booking.booking_type,
             })
 
-        return Response(data)
-
-
+       
+        page = self.paginate_queryset(data)
+        return self.get_paginated_response(page)
 
 
 

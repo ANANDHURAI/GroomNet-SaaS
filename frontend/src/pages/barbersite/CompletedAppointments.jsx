@@ -7,11 +7,19 @@ import BarberSidebar from '../../components/barbercompo/BarberSidebar';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useBooking } from '../../contexts/BookingContext';
 import GlobalBookingNotifier from '../../components/notification/GlobalBookingNotifier';
+import Pagination from '../../components/common/Pagination';
+
+
 
 function CompletedAppointments() {
   const [appointments, setAppointments] = useState([]);
-  const [filteredAppointments, setFilteredAppointments] = useState([]);
   const [filterType, setFilterType] = useState('ALL');
+  const [loading, setLoading] = useState(true);
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(6);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -21,26 +29,43 @@ function CompletedAppointments() {
   useEffect(() => {
     const fetchCompletedAppointments = async () => {
       try {
-        const response = await apiClient.get('/barbersite/completed-barber-appointments/');
-        setAppointments(response.data);
-        setFilteredAppointments(response.data);
+        setLoading(true);
+
+        const response = await apiClient.get(
+          '/barbersite/completed-barber-appointments/',
+          {
+            params: {
+              page: currentPage,
+              page_size: pageSize,
+              booking_type: filterType,
+            },
+          }
+        );
+
+        const data = response.data;
+
+        const appointmentList = Array.isArray(data?.results)
+          ? data.results
+          : [];
+
+        const count = data?.count ?? appointmentList.length;
+
+        setAppointments(appointmentList);
+        setTotalCount(count);
+        setTotalPages(Math.max(1, Math.ceil(count / pageSize)));
+
       } catch (error) {
         console.error('Error fetching completed appointments:', error);
+        setAppointments([]);
+        setTotalCount(0);
+        setTotalPages(1);
+      } finally {
+        setLoading(false);
       }
     };
 
     fetchCompletedAppointments();
-  }, []);
-
-
-  useEffect(() => {
-    if (filterType === 'ALL') {
-      setFilteredAppointments(appointments);
-    } else {
-      const filtered = appointments.filter(appt => appt.bookingType === filterType);
-      setFilteredAppointments(filtered);
-    }
-  }, [filterType, appointments]);
+  }, [currentPage, pageSize, filterType]);
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-gray-100">
@@ -56,7 +81,10 @@ function CompletedAppointments() {
             <select
               className="border text-sm rounded-md px-3 py-1 focus:outline-none"
               value={filterType}
-              onChange={(e) => setFilterType(e.target.value)}
+              onChange={(e) => {
+                setFilterType(e.target.value);
+                setCurrentPage(1);
+              }}
             >
               <option value="ALL">All</option>
               <option value="INSTANT_BOOKING">Instant Booking</option>
@@ -65,20 +93,18 @@ function CompletedAppointments() {
           </div>
         </div>
 
-        {filteredAppointments.length === 0 ? (
+        {loading ? (
+          <p className="text-gray-500">Loading completed appointments...</p>
+        ) : appointments.length === 0 ? (
           <p className="text-gray-500">No completed appointments found.</p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {filteredAppointments.map((appt) => (
+            {appointments.map((appt) => (
               <div
                 key={appt.id}
-                className="relative bg-white rounded-2xl p-5 shadow-sm border border-gray-200 
-                          hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
+                className="relative bg-white rounded-2xl p-5 shadow-sm border border-gray-200 hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
               >
-                
-                <span className="absolute top-4 right-4 flex items-center gap-1 
-                                text-xs font-semibold text-green-600 bg-green-100 
-                                px-3 py-1 rounded-full">
+                <span className="absolute top-4 right-4 flex items-center gap-1 text-xs font-semibold text-green-600 bg-green-100 px-3 py-1 rounded-full">
                   <BadgeCheck className="w-4 h-4" /> Completed
                 </span>
 
@@ -113,7 +139,7 @@ function CompletedAppointments() {
                     </span>
 
                     <span className="text-green-700 font-semibold">
-                      ₹{appt.price.toFixed(2)}
+                      ₹{Number(appt.price).toFixed(2)}
                     </span>
                   </div>
 
@@ -123,11 +149,31 @@ function CompletedAppointments() {
                         <Zap className="w-4 h-4" /> Instant Booking
                       </>
                     )}
+
+                    {appt.bookingType === 'SCHEDULE_BOOKING' && (
+                      <>Schedule Booking</>
+                    )}
                   </div>
                 </div>
               </div>
             ))}
           </div>
+        )}
+
+        {totalCount > 0 && (
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalCount={totalCount}
+            pageSize={pageSize}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setCurrentPage(1);
+            }}
+            loading={loading}
+            itemLabel="appointments"
+          />
         )}
       </main>
     </div>
