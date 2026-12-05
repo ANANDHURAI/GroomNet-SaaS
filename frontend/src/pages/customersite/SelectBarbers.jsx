@@ -2,12 +2,18 @@ import React, { useState, useEffect } from 'react';
 import { ArrowLeft, User, Phone, Mail, Star } from 'lucide-react';
 import apiClient from '../../slices/api/apiIntercepters'; 
 import Navbar from '../../components/basics/Navbar';
+import Pagination from '../../components/common/Pagination';
 
 const SelectBarber = () => {
   const [barbers, setBarbers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [serviceId, setServiceId] = useState(null);
   const [serviceName, setServiceName] = useState('');
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [pageSize, setPageSize] = useState(3);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -20,12 +26,41 @@ const SelectBarber = () => {
     }
   }, []);
 
-  const fetchBarbers = async (sId) => {
+  const fetchBarbers = async (sId, page = 1, size = pageSize) => {
+    setLoading(true);
+
     try {
-      const response = await apiClient.get(`/customersite/barbers/?service_id=${sId}`);
-      setBarbers(response.data);
+      const response = await apiClient.get('/customersite/barbers/', {
+        params: {
+          service_id: sId,
+          page: page,
+          page_size: size,
+        },
+      });
+
+      const data = response.data;
+
+      // Support both paginated and non-paginated responses
+      if (Array.isArray(data)) {
+        setBarbers(data);
+        setTotalCount(data.length);
+        setTotalPages(1);
+      } else {
+        const results = Array.isArray(data?.results)
+          ? data.results
+          : [];
+
+        setBarbers(results);
+        setTotalCount(data?.count || 0);
+        setTotalPages(
+          Math.max(1, Math.ceil((data?.count || 0) / size))
+        );
+      }
+
+      setCurrentPage(page);
     } catch (error) {
       console.error('Error fetching barbers:', error);
+      setBarbers([]);
     } finally {
       setLoading(false);
     }
@@ -37,6 +72,19 @@ const SelectBarber = () => {
 
   const handleBack = () => {
     window.history.back();
+  };
+
+  const handlePageChange = (page) => {
+    if (serviceId) {
+      fetchBarbers(serviceId, page, pageSize);
+    }
+  };
+
+  const handlePageSizeChange = (size) => {
+    setPageSize(size);
+    if (serviceId) {
+      fetchBarbers(serviceId, 1, size);
+    }
   };
 
   if (loading) {
@@ -108,6 +156,18 @@ const SelectBarber = () => {
               </div>
             </div>
           ))}
+          {barbers.length > 0 && (
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalCount={totalCount}
+              pageSize={pageSize}
+              onPageChange={handlePageChange}
+              onPageSizeChange={handlePageSizeChange}
+              loading={loading}
+              itemLabel="barbers"
+            />
+          )}
         </div>
 
         {barbers.length === 0 && (

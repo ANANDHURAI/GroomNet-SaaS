@@ -8,6 +8,8 @@ import AddressCard from '../../components/customercompo/addresscomponents/Addres
 import AddressForm from '../../components/customercompo/addresscomponents/AddressForm';
 import LocationButton from '../../components/customercompo/addresscomponents/LocationButton';
 
+
+
 const AddAddress = () => {
   const [addresses, setAddresses] = useState([]);
   const [showForm, setShowForm] = useState(false);
@@ -29,15 +31,28 @@ const AddAddress = () => {
     fetchAddresses();
   }, []);
 
+
   const fetchAddresses = async () => {
     try {
       setLoading(true);
+
       const response = await apiClient.get('/customersite/addresses/');
-      setAddresses(response.data || []);
+
+      const data = response.data;
+      const addressList = Array.isArray(data)
+        ? data
+        : data?.results || [];
+
+      setAddresses(addressList);
+
+    } catch (error) {
+      console.error('Error fetching addresses:', error);
+      setAddresses([]);
     } finally {
       setLoading(false);
     }
   };
+
 
   const handleUseCurrentLocation = async () => {
     try {

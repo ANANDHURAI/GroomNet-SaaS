@@ -42,6 +42,7 @@ from asgiref.sync import async_to_sync
 from .models import PaymentModel
 import pytz 
 from django.conf import settings 
+from authservice.pagination import GroomNetPagination
 
 
 
@@ -429,10 +430,6 @@ class BookingCreateView(APIView):
             "status": booking.status
         }, status=201)
 
-
-
-      
-            
     
 
 class BookingSuccessView(APIView):
@@ -460,14 +457,15 @@ class BookingSuccessView(APIView):
         return Response(data)
 
 
-
-
-class BookingHistoryView(APIView):
+class BookingHistoryView(generics.GenericAPIView):
     permission_classes = [IsAuthenticated]
+    pagination_class = GroomNetPagination
 
     def get(self, request):
         bookings = Booking.objects.filter(
-            customer=request.user).order_by('-created_at')
+            customer=request.user
+        ).order_by('-created_at')
+
         data = []
 
         for b in bookings:
@@ -482,17 +480,19 @@ class BookingHistoryView(APIView):
             if b.booking_type == "SCHEDULE_BOOKING":
                 booking_info.update({
                     "barbername": b.barber.name if b.barber else "N/A",
-                    "slottime": f"{b.slot.start_time} - {b.slot.end_time}" if b.slot else "N/A",
+                    "slottime": (
+                        f"{b.slot.start_time} - {b.slot.end_time}"
+                        if b.slot else "N/A"
+                    ),
                     "date": str(b.slot.date) if b.slot else "N/A",
                 })
             else:
-              
                 if b.status == "CONFIRMED" and b.barber:
                     barber_name = b.barber.name
                 elif b.status == "CANCELLED":
                     barber_name = "No Barber Found"
                 else:
-                    barber_name = "Searching..." 
+                    barber_name = "Searching..."
 
                 booking_info.update({
                     "barbername": barber_name,
@@ -502,9 +502,9 @@ class BookingHistoryView(APIView):
 
             data.append(booking_info)
 
-        return Response(data)
+        page = self.paginate_queryset(data)
 
-
+        return self.get_paginated_response(page)
 
 
 class BookingDetailView(APIView):
@@ -792,33 +792,44 @@ class CreateComplaintView(APIView):
             return Response(serializer.data, status=201)
         return Response(serializer.errors, status=400)
     
-    
-    
-class CustomerWalletTransactionHistoryView(APIView):
+
+class CustomerWalletTransactionHistoryView(generics.GenericAPIView):
     permission_classes = [IsAuthenticated]
+    pagination_class = GroomNetPagination
 
     def get(self, request):
         wallet = CustomerWallet.objects.filter(user=request.user).first()
-        if not wallet:
-            return Response({'history': []})
 
-        transactions = CustomerWalletTransaction.objects.filter(
-            wallet=wallet).order_by('-created_at')
-        serializer = CustomerTransactionSerializer(transactions, many=True)
-        return Response({'history': serializer.data})
+        if wallet:
+            transactions = CustomerWalletTransaction.objects.filter(
+                wallet=wallet
+            ).order_by('-created_at')
+        else:
+            transactions = CustomerWalletTransaction.objects.none()
+
+        page = self.paginate_queryset(transactions)
+
+        serializer = CustomerTransactionSerializer(page, many=True)
+
+        return self.get_paginated_response(serializer.data)
 
 
 
-class CustomerComplaintsListView(APIView):
+class CustomerComplaintsListView(generics.GenericAPIView):
     permission_classes = [IsAuthenticated]
+    pagination_class = GroomNetPagination
 
     def get(self, request):
         booking_id = request.query_params.get('booking')
+
         complaints = Complaints.objects.filter(user=request.user)
 
         if booking_id:
             complaints = complaints.filter(booking_id=booking_id)
 
-        serializer = ComplaintSerializer(
-            complaints.order_by('-updated_at'), many=True)
-        return Response(serializer.data)
+        complaints = complaints.order_by('-updated_at')
+
+        page = self.paginate_queryset(complaints)
+        serializer = ComplaintSerializer(page, many=True)
+
+        return self.get_paginated_response(serializer.data)

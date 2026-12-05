@@ -44,19 +44,43 @@ export const SelectTime = () => {
       }
 
       const timestamp = new Date().getTime();
+
       const response = await apiClient.get(
-        `/customersite/available-slots/?barber_id=${barberId}&date=${date}&t=${timestamp}`
+        '/customersite/available-slots/',
+        {
+          params: {
+            barber_id: barberId,
+            date: date,
+            t: timestamp,
+            page: 1,
+            page_size: 100,
+          },
+        }
       );
-      
-      const slots = response.data || [];
+
+      const data = response.data;
+
+      // Support both normal array and paginated API responses
+      const slots = Array.isArray(data)
+        ? data
+        : Array.isArray(data?.results)
+          ? data.results
+          : [];
+
       const filteredSlots = filterPastSlots(slots, date);
+
       setTimeSlots(filteredSlots);
 
-      if (selectedSlot && !filteredSlots.find(slot => slot.id === selectedSlot.id)) {
+      if (
+        selectedSlot &&
+        !filteredSlots.find(slot => slot.id === selectedSlot.id)
+      ) {
         setSelectedSlot(null);
       }
+
     } catch (error) {
       console.error('Error fetching time slots:', error);
+      setTimeSlots([]);
     } finally {
       setLoading(false);
       setRefreshing(false);

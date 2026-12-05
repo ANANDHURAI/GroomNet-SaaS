@@ -198,9 +198,6 @@ function HomePage() {
               <h1 className="text-3xl md:text-4xl font-bold mb-2 text-gray-900">
                 Welcome back, <span className="text-transparent bg-clip-text bg-gradient-to-r from-purple-600 to-pink-600">{currentUser?.name || 'Guest'}</span>
               </h1>
-              {data?.greeting_message && (
-                <p className="text-gray-600 text-lg">{data.greeting_message}</p>
-              )}
               
               {location && (
                 <div className="flex items-center justify-center md:justify-start mt-3 text-green-600 text-sm font-medium">

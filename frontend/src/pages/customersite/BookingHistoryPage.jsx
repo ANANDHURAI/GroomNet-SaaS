@@ -4,6 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import CustomerLayout from '../../components/customercompo/CustomerLayout';
 import { useNotificationContext } from '../../contexts/NotificationContext';
 import NotificationBadge from '../../components/notification/NotificationBadge';
+import Pagination from '../../components/common/Pagination';
+
 
 function BookingHistoryPage() {
   const [bookings, setBookings] = useState([]);
@@ -12,19 +14,56 @@ function BookingHistoryPage() {
   const [hoveredBooking, setHoveredBooking] = useState(null);
   const navigate = useNavigate();
   const { bookingUnreadCounts } = useNotificationContext();
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(3);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+
+
+
+  const fetchBookings = async (page = 1, size = pageSize) => {
+    try {
+      setLoading(true);
+      setError(null);
+
+      const res = await apiClient.get('/customersite/booking-history/', {
+        params: {
+          page,
+          page_size: size,
+        },
+      });
+
+      const data = res.data;
+
+      if (Array.isArray(data)) {
+        setBookings(data);
+        setTotalCount(data.length);
+        setTotalPages(1);
+      } else {
+        const results = Array.isArray(data?.results)
+          ? data.results
+          : [];
+
+        setBookings(results);
+        setTotalCount(data?.count || 0);
+        setTotalPages(
+          Math.max(1, Math.ceil((data?.count || 0) / size))
+        );
+      }
+
+      setCurrentPage(page);
+
+    } catch (err) {
+      console.error('Failed to load booking history', err);
+      setError('Failed to load booking history.');
+      setBookings([]);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    apiClient
-      .get('/customersite/booking-history/')
-      .then(res => {
-        setBookings(res.data);
-        setLoading(false);
-      })
-      .catch(err => {
-        console.error("Failed to load booking history", err);
-        setError("Failed to load booking history.");
-        setLoading(false);
-      });
+    fetchBookings(1, pageSize);
   }, []);
 
   const getStatusColor = (status) => {
@@ -53,6 +92,15 @@ function BookingHistoryPage() {
       default:
         return 'bg-blue-100 text-blue-700 border-blue-200';
     }
+  };
+
+  const handlePageChange = (page) => {
+    fetchBookings(page, pageSize);
+  };
+
+  const handlePageSizeChange = (size) => {
+    setPageSize(size);
+    fetchBookings(1, size);
   };
 
   if (loading) {
@@ -97,7 +145,7 @@ function BookingHistoryPage() {
             </div>
             <div className="bg-white px-6 py-3 rounded-full shadow-md border border-gray-200">
               <span className="text-sm font-medium text-gray-700">
-                Total Bookings: <span className="text-blue-600 font-bold">{bookings.length}</span>
+                Total Bookings: <span className="text-blue-600 font-bold">{totalCount}</span>
               </span>
             </div>
           </div>
@@ -217,6 +265,18 @@ function BookingHistoryPage() {
                 </div>
               </div>
             ))}
+            {bookings.length > 0 && (
+              <Pagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                totalCount={totalCount}
+                pageSize={pageSize}
+                onPageChange={handlePageChange}
+                onPageSizeChange={handlePageSizeChange}
+                loading={loading}
+                itemLabel="bookings"
+              />
+            )}
           </div>
         )}
       </div>

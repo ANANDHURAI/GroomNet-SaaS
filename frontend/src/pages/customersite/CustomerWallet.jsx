@@ -3,6 +3,8 @@ import { Button } from '../../components/mini ui/Button'
 import apiClient from '../../slices/api/apiIntercepters'
 import { Check, Wallet, Plus, Clock } from 'lucide-react'
 import CustomerLayout from '../../components/customercompo/CustomerLayout'
+import Pagination from '../../components/common/Pagination'
+
 
 function CustomerWallet() {
     const [amount, setAmount] = useState('')
@@ -14,6 +16,11 @@ function CustomerWallet() {
     const [verifying, setVerifying] = useState(false)
     const [message, setMessage] = useState('')
 
+    const [currentPage, setCurrentPage] = useState(1)
+    const [pageSize, setPageSize] = useState(3)
+    const [totalPages, setTotalPages] = useState(1)
+    const [totalCount, setTotalCount] = useState(0)
+
 
     const fetchWalletDetails = () => {
         apiClient.get('/customersite/wallet/')
@@ -21,10 +28,35 @@ function CustomerWallet() {
             .catch(error => console.error('Failed to fetch wallet details:', error))
     }
 
-    const fetchTransactions = () => {
-        apiClient.get('/customersite/customer-wallet/transactions/')
-            .then(res => setTransactions(res.data.history))
-            .catch(err => console.error("Failed to load transactions", err))
+    const fetchTransactions = (page = 1, size = pageSize) => {
+        apiClient.get('/customersite/customer-wallet/transactions/', {
+            params: {
+                page,
+                page_size: size
+            }
+        })
+            .then(res => {
+                const data = res.data
+                const transactionList = Array.isArray(data)
+                    ? data
+                    : Array.isArray(data?.results)
+                        ? data.results
+                        : Array.isArray(data?.history)
+                            ? data.history
+                            : []
+
+                const count = Array.isArray(data)
+                    ? data.length
+                    : data?.count ?? transactionList.length
+
+                setTransactions(transactionList)
+                setTotalCount(count)
+                setTotalPages(Math.max(1, Math.ceil(count / size)))
+                setCurrentPage(page)
+            })
+            .catch(err => {
+                console.error("Failed to load transactions", err)
+            })
     }
 
     const verifyPayment = async (sessionId, amount) => {
@@ -145,7 +177,7 @@ function CustomerWallet() {
                 <div className="bg-white rounded-lg shadow-md p-6 border">
                     <div className="flex items-center space-x-3 mb-4">
                         <Clock className="h-5 w-5 text-gray-600" />
-                        <h3 className="text-lg font-semibold text-gray-800">Transaction History</h3>
+                        <h3 className="text-lg font-semibold text-gray-800">Transaction History ({totalCount})</h3>
                     </div>
 
                     {transactions.length === 0 ? (
@@ -168,6 +200,20 @@ function CustomerWallet() {
                         </div>
                     )}
                 </div>
+                {transactions.length > 0 && (
+                    <Pagination
+                        currentPage={currentPage}
+                        totalPages={totalPages}
+                        totalCount={totalCount}
+                        pageSize={pageSize}
+                        onPageChange={(page) => fetchTransactions(page, pageSize)}
+                        onPageSizeChange={(size) => {
+                            setPageSize(size)
+                            fetchTransactions(1, size)
+                        }}
+                        itemLabel="transactions"
+                    />
+                )}
             </div>
         </CustomerLayout>
     )

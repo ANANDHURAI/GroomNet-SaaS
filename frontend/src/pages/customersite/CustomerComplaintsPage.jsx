@@ -2,25 +2,54 @@ import React, { useState, useEffect } from 'react';
 import { AlertTriangle, Clock, Eye, CheckCircle, XCircle, Lock, Calendar, User, FileText } from 'lucide-react';
 import CustomerLayout from '../../components/customercompo/CustomerLayout';
 import apiClient from '../../slices/api/apiIntercepters';
+import Pagination from '../../components/common/Pagination';
+
 
 function CustomerComplaintsPage() {
   const [complaints, setComplaints] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedComplaint, setSelectedComplaint] = useState(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(2);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
 
   useEffect(() => {
     fetchCustomerComplaints();
   }, []);
 
-  const fetchCustomerComplaints = async () => {
-    try {
-      const response = await apiClient.get('/customersite/complaints/');
-      setComplaints(response.data);
-    } catch (error) {
-      console.error('Failed to fetch complaints:', error);
-    } finally {
-      setIsLoading(false);
-    }
+  const fetchCustomerComplaints = async (page = 1, size = pageSize) => {
+      setIsLoading(true);
+
+      try {
+          const response = await apiClient.get('/customersite/complaints/', {
+              params: {
+                  page,
+                  page_size: size,
+              },
+          });
+
+          const data = response.data;
+          const complaintList = Array.isArray(data)
+              ? data
+              : Array.isArray(data?.results)
+                  ? data.results
+                  : [];
+
+          const count = Array.isArray(data)
+              ? data.length
+              : data?.count ?? complaintList.length;
+
+          setComplaints(complaintList);
+          setTotalCount(count);
+          setTotalPages(Math.max(1, Math.ceil(count / size)));
+          setCurrentPage(page);
+
+      } catch (error) {
+          console.error('Failed to fetch complaints:', error);
+      } finally {
+          setIsLoading(false);
+      }
   };
 
   const getStatusIcon = (status) => {
@@ -231,7 +260,7 @@ function CustomerComplaintsPage() {
         <div className="flex items-center justify-between">
           <h2 className="text-2xl font-bold text-gray-800">My Complaints</h2>
           <div className="text-sm text-gray-600">
-            Total: {complaints.length} complaint{complaints.length !== 1 ? 's' : ''}
+            Total: {totalCount} complaint{totalCount !== 1 ? 's' : ''}
           </div>
         </div>
 
@@ -248,6 +277,21 @@ function CustomerComplaintsPage() {
             ))}
           </div>
         )}
+
+        {complaints.length > 0 && (
+          <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalCount={totalCount}
+              pageSize={pageSize}
+              onPageChange={(page) => fetchCustomerComplaints(page, pageSize)}
+              onPageSizeChange={(size) => {
+                  setPageSize(size);
+                  fetchCustomerComplaints(1, size);
+              }}
+              itemLabel="complaints"
+          />
+      )}
 
         {selectedComplaint && (
           <ComplaintDetailModal

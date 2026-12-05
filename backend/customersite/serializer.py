@@ -11,6 +11,10 @@ import requests
 from django.db.models import Avg
 from customersite.models import Rating
 from adminsite.models import Coupon
+import logging
+logger = logging.getLogger(__name__)
+
+
 
 class BarberSerializer(serializers.ModelSerializer):
     average_rating = serializers.SerializerMethodField()
@@ -29,29 +33,52 @@ class AvailableSlotSerializer(serializers.ModelSerializer):
         model = BarberSlot
         fields = ['id', 'date', 'start_time', 'end_time']
 
+
 class AddressSerializer(serializers.ModelSerializer):
+
     class Meta:
         model = Address
-        fields = ['id', 'name', 'mobile', 'building', 'street', 'city', 'district', 'state', 'pincode', 'is_default']
-        
+        fields = [
+            'id', 'name', 'mobile', 'building', 'street',
+            'city', 'district', 'state', 'pincode', 'is_default'
+        ]
+
     def create(self, validated_data):
         user = self.context['request'].user
+
         validated_data['user'] = user
+
+        # Save address first
         address = super().create(validated_data)
 
-        full_address = f"{address.building}, {address.street}, {address.city}, {address.district}, {address.state}, {address.pincode}"
-        lat, lng = get_lat_lng_from_address(full_address)
-        print("latitude and langitut",lat,lng)
+        # Try geocoding without blocking address creation
+        try:
+            full_address = (
+                f"{address.building}, {address.street}, "
+                f"{address.city}, {address.district}, "
+                f"{address.state}, {address.pincode}"
+            )
 
-        if lat and lng:
-            profile, _ = user.profile.get_or_create(user=user)
-            profile.latitude = lat
-            profile.longitude = lng
-            profile.address = address
-            profile.save()
-        
+            lat, lng = get_lat_lng_from_address(full_address)
+
+            if lat is not None and lng is not None:
+                profile, _ = UserProfile.objects.get_or_create(
+                    user=user
+                )
+
+                profile.latitude = lat
+                profile.longitude = lng
+                profile.address = address
+                profile.save()
+
+        except Exception as e:
+            logger.exception(
+                "Address geocoding failed for user %s: %s",
+                user.id,
+                e
+            )
+
         return address
-
 
 
 

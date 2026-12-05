@@ -3,6 +3,8 @@ import apiClient from '../../slices/api/apiIntercepters';
 import CustomerLayout from '../../components/customercompo/CustomerLayout';
 import AddressCard from '../../components/customercompo/addresscomponents/AddressCard';
 import AddressForm from '../../components/customercompo/addresscomponents/AddressForm';
+import Pagination from '../../components/common/Pagination';
+
 
 function AddressPage() {
   const [addresses, setAddresses] = useState([]);
@@ -11,15 +13,46 @@ function AddressPage() {
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const fetchAddresses = () => {
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(3);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+
+  const fetchAddresses = (page = 1, size = pageSize) => {
     apiClient
-      .get('/profile-service/addresses/')
-      .then((res) => setAddresses(res.data))
-      .catch(() => alert('Failed to load addresses'));
+      .get('/profile-service/addresses/', {
+        params: {
+          page,
+          page_size: size,
+        },
+      })
+      .then((res) => {
+        const data = res.data;
+
+        // Support both normal array and paginated responses
+        const addressList = Array.isArray(data)
+          ? data
+          : Array.isArray(data?.results)
+            ? data.results
+            : [];
+
+        const count = Array.isArray(data)
+          ? data.length
+          : data?.count || 0;
+
+        setAddresses(addressList);
+        setTotalCount(count);
+        setTotalPages(Math.max(1, Math.ceil(count / size)));
+        setCurrentPage(page);
+      })
+      .catch((error) => {
+        console.error('Failed to load addresses:', error);
+        alert('Failed to load addresses');
+      });
   };
 
   useEffect(() => {
-    fetchAddresses();
+    fetchAddresses(1, pageSize);
   }, []);
 
 
@@ -74,7 +107,7 @@ function AddressPage() {
             <div className="flex items-center gap-4">
               <div className="bg-white px-4 py-2 rounded-full shadow-sm border border-gray-200">
                 <span className="text-sm font-medium text-gray-700">
-                  Total: <span className="text-green-600 font-bold">{addresses.length}</span>
+                  Total: <span className="text-green-600 font-bold">{totalCount}</span>
                 </span>
               </div>
               
@@ -195,7 +228,7 @@ function AddressPage() {
 
                
                 <div className="absolute top-4 right-4 bg-green-100 text-green-700 text-xs font-bold px-2 py-1 rounded-full">
-                  #{index + 1}
+                  #{(currentPage - 1) * pageSize + index + 1}
                 </div>
 
             
@@ -210,6 +243,20 @@ function AddressPage() {
               </div>
             ))}
           </div>
+        )}
+        {!showForm && addresses.length > 0 && (
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalCount={totalCount}
+            pageSize={pageSize}
+            onPageChange={(page) => fetchAddresses(page, pageSize)}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              fetchAddresses(1, size);
+            }}
+            itemLabel="addresses"
+          />
         )}
 
       
