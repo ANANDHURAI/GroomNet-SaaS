@@ -24,9 +24,9 @@ from django.shortcuts import get_object_or_404
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from .serializers import PortfolioSerializer, BarberServiceSerializer
-from .models import Portfolio
-
+from .serializers import PortfolioSerializer, BarberServiceSerializer, WalletTransactionSerializer
+from .models import Portfolio, WalletTransaction
+from authservice.pagination import GroomNetPagination
 logger = logging.getLogger(__name__)
 
 
@@ -390,6 +390,32 @@ class BarberWalletView(APIView):
         })
 
         return Response(data)
+    
+
+
+
+
+
+class BarberWalletTransactionsView(generics.GenericAPIView):
+    permission_classes = [IsAuthenticated]
+    pagination_class = GroomNetPagination
+
+    def get(self, request):
+        if not hasattr(request.user, 'user_type') or request.user.user_type != 'barber':
+            return Response({'detail': 'Access denied'}, status=403)
+
+        wallet = BarberWallet.objects.filter(barber=request.user).first()
+
+        if wallet:
+            transactions = wallet.transactions.all().order_by('-created_at')
+        else:
+            transactions = WalletTransaction.objects.none()
+
+        page = self.paginate_queryset(transactions)
+
+        serializer = WalletTransactionSerializer(page, many=True)
+
+        return self.get_paginated_response(serializer.data)
 
 
 class BarberDashboardView(APIView):

@@ -12,7 +12,8 @@ from .views import (
     get_barber_categories,
     ServiceRequestListCreateView,
     ServiceRequestDetailView,
-    service_request_stats
+    service_request_stats,
+    BarberWalletTransactionsView
 )
 from rest_framework.routers import DefaultRouter
 
@@ -30,6 +31,11 @@ urlpatterns = [
     path('completed-barber-appointments/',
          CompletedAppointments.as_view(), name='CompletedAppointments'),
     path('barber/wallet/', BarberWalletView.as_view(), name='barber-wallet'),
+    path(
+     'barber/wallet/transactions/',
+     BarberWalletTransactionsView.as_view(),
+     name='barber-wallet-transactions'
+     ),
     path('dashboard/barber/', BarberDashboardView.as_view(),
          name='barber-dashboard'),
 

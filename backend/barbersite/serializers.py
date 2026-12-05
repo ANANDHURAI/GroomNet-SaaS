@@ -46,12 +46,10 @@ class WalletTransactionSerializer(serializers.ModelSerializer):
 
 
 class BarberWalletSerializer(serializers.ModelSerializer):
-    transactions = WalletTransactionSerializer(many=True, read_only=True)
 
     class Meta:
         model = BarberWallet
-        fields = ['balance', 'updated_at', 'transactions']
-
+        fields = ['balance', 'updated_at']
 
 class ServiceRequestCreateSerializer(serializers.ModelSerializer):
     class Meta:
