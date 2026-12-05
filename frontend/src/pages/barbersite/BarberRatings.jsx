@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Star, User, Calendar, MessageSquare, ArrowLeft } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import apiClient from '../../slices/api/apiIntercepters';
+import Pagination from '../../components/common/Pagination';
+
 
 const BarberRatings = ({ barberId }) => {
   const [ratings, setRatings] = useState([]);
@@ -11,55 +13,95 @@ const BarberRatings = ({ barberId }) => {
   const [totalRatings, setTotalRatings] = useState(0);
   const [debugInfo, setDebugInfo] = useState('');
   const navigate = useNavigate();
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(3);
+  const [totalPages, setTotalPages] = useState(1);
 
   useEffect(() => {
     const sessionBarberId = sessionStorage.getItem('barber_id');
     const currentBarberId = sessionBarberId || barberId;
-    
-    console.log('BarberRatings component mounted with barberId from URL:', barberId);
-    console.log('Session barber_id:', sessionBarberId);
-    console.log('Using barber_id:', currentBarberId);
-    console.log('Type of barberId:', typeof currentBarberId);
-    
-    if (!currentBarberId || currentBarberId === 'undefined' || currentBarberId === 'null') {
+
+    if (
+      !currentBarberId ||
+      currentBarberId === 'undefined' ||
+      currentBarberId === 'null'
+    ) {
       setError('Invalid barber ID - please ensure you are logged in');
       setLoading(false);
       return;
     }
 
-    fetchRatings(currentBarberId);
+    fetchRatings(currentBarberId, 1, pageSize);
   }, [barberId]);
 
-  const fetchRatings = async (currentBarberId = null) => {
+  const fetchRatings = async (
+    currentBarberId = null,
+    page = 1,
+    size = pageSize
+  ) => {
     const sessionBarberId = sessionStorage.getItem('barber_id');
     const barberIdToUse = currentBarberId || sessionBarberId || barberId;
-    
+
     try {
       setLoading(true);
-      console.log('Fetching ratings for barber ID:', barberIdToUse);
-      const response = await apiClient.get(`/customersite/ratings/?barber=${barberIdToUse}`);
-      console.log('API Response:', response.data);
-      const ratingsData = response.data;
-      
-      setDebugInfo(`API called with barber ID: ${barberIdToUse}, Response length: ${ratingsData.length}`);
-      
+
+      const response = await apiClient.get('/customersite/ratings/', {
+        params: {
+          barber: barberIdToUse,
+          page,
+          page_size: size,
+        },
+      });
+
+      const data = response.data;
+      const ratingsData = Array.isArray(data?.results)
+        ? data.results
+        : Array.isArray(data)
+          ? data
+          : [];
+
+      const count = data?.count ?? ratingsData.length;
+
       setRatings(ratingsData);
-      setTotalRatings(ratingsData.length);
-      
-      if (ratingsData.length > 0) {
-        const total = ratingsData.reduce((sum, rating) => sum + rating.rating, 0);
-        const avg = total / ratingsData.length;
-        setAverageRating(Number(avg.toFixed(1)));
+      setTotalRatings(data?.total_ratings ?? count);
+      setTotalPages(Math.max(1, Math.ceil(count / size)));
+      setCurrentPage(page);
+
+      if (data?.average_rating !== undefined) {
+        setAverageRating(Number(data.average_rating));
+      } else if (ratingsData.length > 0) {
+        const total = ratingsData.reduce(
+          (sum, rating) => sum + Number(rating.rating || 0),
+          0
+        );
+
+        setAverageRating(
+          Number((total / ratingsData.length).toFixed(1))
+        );
       } else {
         setAverageRating(0);
       }
-      
+
+      setDebugInfo(
+        `API called with barber ID: ${barberIdToUse}, Total ratings: ${count}`
+      );
+
       setError('');
+
     } catch (error) {
       console.error('Error fetching barber ratings:', error);
       console.error('Error response:', error.response?.data);
-      setError(`Failed to load ratings. ${error.response?.data?.detail || error.message}`);
-      setDebugInfo(`Error: ${error.response?.status} - ${error.response?.data?.detail || error.message}`);
+
+      setError(
+        `Failed to load ratings. ${
+          error.response?.data?.detail || error.message
+        }`
+      );
+
+      setRatings([]);
+      setTotalRatings(0);
+      setTotalPages(1);
+
     } finally {
       setLoading(false);
     }
@@ -210,6 +252,23 @@ const BarberRatings = ({ barberId }) => {
             </div>
           ))}
         </div>
+      )}
+      {totalRatings > 0 && (
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalCount={totalRatings}
+          pageSize={pageSize}
+          onPageChange={(page) => {
+            fetchRatings(barberId, page, pageSize);
+          }}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            fetchRatings(barberId, 1, size);
+          }}
+          loading={loading}
+          itemLabel="ratings"
+        />
       )}
     </div>
   );

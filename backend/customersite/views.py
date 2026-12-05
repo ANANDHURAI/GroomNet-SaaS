@@ -43,7 +43,7 @@ from .models import PaymentModel
 import pytz 
 from django.conf import settings 
 from authservice.pagination import GroomNetPagination
-
+from django.db.models import Avg, Count
 
 
 class Home(APIView):
@@ -773,6 +773,35 @@ class RatingListCreateView(generics.ListCreateAPIView):
             return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
         except Exception as e:
             return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+    
+    
+    def list(self, request, *args, **kwargs):
+        queryset = self.filter_queryset(self.get_queryset())
+
+        average_rating = queryset.aggregate(
+            average=Avg('rating')
+        )['average'] or 0
+
+        total_ratings = queryset.count()
+
+        page = self.paginate_queryset(queryset)
+
+        if page is not None:
+            serializer = self.get_serializer(page, many=True)
+            response = self.get_paginated_response(serializer.data)
+
+            response.data['average_rating'] = round(float(average_rating), 1)
+            response.data['total_ratings'] = total_ratings
+
+            return response
+
+        serializer = self.get_serializer(queryset, many=True)
+
+        return Response({
+            'results': serializer.data,
+            'average_rating': round(float(average_rating), 1),
+            'total_ratings': total_ratings,
+        })
 
 
 
