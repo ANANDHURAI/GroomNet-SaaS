@@ -2,7 +2,7 @@ from customersite.models import Booking, Rating
 from django.db.models import Q
 from django.utils import timezone
 from rest_framework.decorators import api_view, permission_classes
-from django.db.models import Sum, Case, When, Value, DecimalField, Q , Count ,Avg
+from django.db.models import Sum, Case, When, Value, DecimalField, Q , Count ,Avg, IntegerField
 from .serializers import ComplaintSerializer
 from customersite.models import Complaints
 from rest_framework import generics
@@ -244,12 +244,16 @@ class VerificationBarberDetailsView(APIView):
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
+
+
+
 class UsersListView(ListAPIView):
     serializer_class = UsersListSerializer
     permission_classes = [IsAuthenticated]
 
-    def get_queryset(self):
+    def get_queryset(self):      
         queryset = User.objects.filter(user_type='customer')
+
         search = self.request.query_params.get('search')
         is_active = self.request.query_params.get('is_active')
         is_blocked = self.request.query_params.get('is_blocked')
@@ -258,15 +262,81 @@ class UsersListView(ListAPIView):
             queryset = queryset.filter(
                 Q(name__icontains=search) |
                 Q(email__icontains=search) |
-                Q(phone__icontains=search)
+                Q(phone__icontains=search) |
+                Q(id__icontains=search)
             )
+
         if is_active in ['true', 'false']:
-            queryset = queryset.filter(is_active=(is_active == 'true'))
+            queryset = queryset.filter(
+                is_active=(is_active == 'true')
+            )
 
         if is_blocked in ['true', 'false']:
-            queryset = queryset.filter(is_blocked=(is_blocked == 'true'))
+            queryset = queryset.filter(
+                is_blocked=(is_blocked == 'true')
+            )
 
         return queryset.distinct()
+
+    def list(self, request, *args, **kwargs):
+        all_customers = User.objects.filter(user_type='customer')
+
+        current_month = timezone.localdate()
+
+        stats = all_customers.aggregate(
+            total_users=Count('id'),
+
+            active_users=Count(
+                Case(
+                    When(
+                        is_active=True,
+                        is_blocked=False,
+                        then=1
+                    ),
+                    output_field=IntegerField()
+                )
+            ),
+
+            blocked_users=Count(
+                Case(
+                    When(
+                        is_blocked=True,
+                        then=1
+                    ),
+                    output_field=IntegerField()
+                )
+            ),
+
+            new_this_month=Count(
+                Case(
+                    When(
+                        created_at__year=current_month.year,
+                        created_at__month=current_month.month,
+                        then=1
+                    ),
+                    output_field=IntegerField()
+                )
+            )
+        )
+
+        queryset = self.filter_queryset(self.get_queryset())
+        page = self.paginate_queryset(queryset)
+
+        if page is not None:
+            serializer = self.get_serializer(page, many=True)
+
+            response = self.get_paginated_response(serializer.data)
+            response.data['stats'] = stats
+
+            return response
+
+        serializer = self.get_serializer(queryset, many=True)
+
+        return Response({
+            'count': queryset.count(),
+            'results': serializer.data,
+            'stats': stats
+        })
 
 
 class UserDetailView(RetrieveAPIView):

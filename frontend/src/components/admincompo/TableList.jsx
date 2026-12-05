@@ -2,75 +2,119 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import UserToggleButton from '../basics/UserToggleButton';
 import apiClient from '../../slices/api/apiIntercepters';
+import Pagination from '../common/Pagination';
 
-function TableList({ listname, data, setData }) {
+function TableList({ listname }) {
     const navigate = useNavigate();
-    
+
+    const [data, setData] = useState([]);
+    const [stats, setStats] = useState({
+        total_users: 0,
+        active_users: 0,
+        blocked_users: 0,
+        new_this_month: 0
+    });
+
     const [searchTerm, setSearchTerm] = useState('');
     const [statusFilter, setStatusFilter] = useState('all');
-    const [filteredData, setFilteredData] = useState([]);
-    const [loading, setLoading] = useState(false);
 
-    // Filter and search logic
-    useEffect(() => {
-        let filtered = [...data];
+    const [currentPage, setCurrentPage] = useState(1);
+    const [pageSize, setPageSize] = useState(5);
+    const [totalPages, setTotalPages] = useState(1);
+    const [totalCount, setTotalCount] = useState(0);
 
-        // Apply search filter
-        if (searchTerm) {
-            filtered = filtered.filter(user =>
-                user.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                user.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                (user.phone && user.phone.includes(searchTerm)) ||
-                user.id.toString().includes(searchTerm)
-            );
-        }
+    const [loading, setLoading] = useState(true);
 
-        // Apply status filter
-        if (statusFilter !== 'all') {
-            switch (statusFilter) {
-                case 'active':
-                    filtered = filtered.filter(user => user.is_active && !user.is_blocked);
-                    break;
-                case 'inactive':
-                    filtered = filtered.filter(user => !user.is_active);
-                    break;
-                case 'blocked':
-                    filtered = filtered.filter(user => user.is_blocked);
-                    break;
-                default:
-                    break;
+    const fetchUsers = async (page = currentPage, size = pageSize) => {
+        try {
+            setLoading(true);
+
+            const params = {
+                page,
+                page_size: size
+            };
+
+            if (searchTerm.trim()) {
+                params.search = searchTerm.trim();
             }
-        }
 
-        setFilteredData(filtered);
-    }, [data, searchTerm, statusFilter]);
+            if (statusFilter === 'active') {
+                params.is_active = 'true';
+                params.is_blocked = 'false';
+            } else if (statusFilter === 'inactive') {
+                params.is_active = 'false';
+            } else if (statusFilter === 'blocked') {
+                params.is_blocked = 'true';
+            }
+
+            const response = await apiClient.get(
+                '/adminsite/customers-list/',
+                { params }
+            );
+
+            const responseData = response.data;
+
+            // Support both paginated and non-paginated responses
+            const users = Array.isArray(responseData)
+                ? responseData
+                : Array.isArray(responseData.results)
+                    ? responseData.results
+                    : [];
+
+            setData(users);
+            setTotalCount(responseData.count ?? users.length);
+            setTotalPages(
+                Math.max(1, Math.ceil(
+                    (responseData.count ?? users.length) / size
+                ))
+            );
+
+            if (responseData.stats) {
+                setStats(responseData.stats);
+            }
+
+            setCurrentPage(page);
+            setPageSize(size);
+
+        } catch (error) {
+            console.error('Customers list load error:', error);
+            setData([]);
+            setTotalCount(0);
+            setTotalPages(1);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        fetchUsers(1, pageSize);
+    }, [searchTerm, statusFilter]);
+
+    const handlePageChange = (page) => {
+        fetchUsers(page, pageSize);
+    };
+
+    const handlePageSizeChange = (size) => {
+        fetchUsers(1, size);
+    };
+
+    const filteredData = data;
 
     const handleView = (id) => {
-        const userType = listname.toLowerCase().includes('barbers') ? 'barbers' : 'customer';
+        const userType = listname.toLowerCase().includes('barbers')
+            ? 'barbers'
+            : 'customer';
+
         navigate(`/${userType}-details/${id}`);
     };
 
     const handleUserUpdate = (updatedUser) => {
-        try {
-            if (!data || !Array.isArray(data)) {
-                console.error('Data is not an array:', data);
-                return;
-            }
-            
-            if (!setData || typeof setData !== 'function') {
-                console.error('setData is not a function:', setData);
-                return;
-            }
-
-            const updatedUsers = data.map((u) =>
-                u.id === updatedUser.id ? updatedUser : u
-            );
-            setData(updatedUsers);
-        } catch (error) {
-            console.error('Error in handleUserUpdate:', error);
-        }
+        setData(prevData =>
+            prevData.map(user =>
+                user.id === updatedUser.id ? updatedUser : user
+            )
+        );
     };
-
 
     const clearFilters = () => {
         setSearchTerm('');
@@ -97,7 +141,7 @@ function TableList({ listname, data, setData }) {
                             </div>
                             <div className="ml-4">
                                 <p className="text-sm text-gray-600">Total Users</p>
-                                <p className="text-2xl font-bold text-gray-800">{data?.length || 0}</p>
+                                <p className="text-2xl font-bold text-gray-800">{stats.total_users}</p>
                             </div>
                         </div>
                     </div>
@@ -112,7 +156,7 @@ function TableList({ listname, data, setData }) {
                             <div className="ml-4">
                                 <p className="text-sm text-gray-600">Active Users</p>
                                 <p className="text-2xl font-bold text-gray-800">
-                                    {data?.filter(user => user.is_active && !user.is_blocked).length || 0}
+                                    {stats.active_users}
                                 </p>
                             </div>
                         </div>
@@ -128,7 +172,7 @@ function TableList({ listname, data, setData }) {
                             <div className="ml-4">
                                 <p className="text-sm text-gray-600">Blocked Users</p>
                                 <p className="text-2xl font-bold text-gray-800">
-                                    {data?.filter(user => user.is_blocked).length || 0}
+                                    {stats.blocked_users}
                                 </p>
                             </div>
                         </div>
@@ -142,14 +186,8 @@ function TableList({ listname, data, setData }) {
                                 </svg>
                             </div>
                             <div className="ml-4">
-                                <p className="text-sm text-gray-600">New This Month</p>
-                                <p className="text-2xl font-bold text-gray-800">
-                                    {data?.filter(user => {
-                                        const userDate = new Date(user.created_at);
-                                        const now = new Date();
-                                        return userDate.getMonth() === now.getMonth() && userDate.getFullYear() === now.getFullYear();
-                                    }).length || 0}
-                                </p>
+                                <p className="text-sm text-gray-600">{stats.new_this_month}</p>
+                        
                             </div>
                         </div>
                     </div>
@@ -165,7 +203,7 @@ function TableList({ listname, data, setData }) {
                                     type="text"
                                     placeholder="Search by name, email, phone or ID..."
                                     value={searchTerm}
-                                    onChange={(e) => setSearchTerm(e.target.value)}
+                                    onChange={(e) => setStatusFilter(e.target.value)}
                                     className="w-full bg-gray-50 border border-gray-300 rounded-lg px-4 py-2 pl-10 text-gray-800 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                                 />
                                 <svg className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -218,7 +256,7 @@ function TableList({ listname, data, setData }) {
                                 </span>
                             )}
                             <span className="text-sm text-gray-600">
-                                ({filteredData.length} of {data.length} results)
+                                ({totalCount} matching results)
                             </span>
                         </div>
                     )}
@@ -231,7 +269,7 @@ function TableList({ listname, data, setData }) {
                                 {listname.includes('Customer') ? 'Customer Directory' : 'Barber Directory'}
                             </h2>
                             <div className="text-sm text-gray-600">
-                                Showing {filteredData.length} of {data.length} entries
+                                Showing {filteredData.length} of {totalCount} entries
                             </div>
                         </div>
                     </div>
@@ -341,6 +379,17 @@ function TableList({ listname, data, setData }) {
                             </tbody>
                         </table>
                     </div>
+
+                    <Pagination
+                        currentPage={currentPage}
+                        totalPages={totalPages}
+                        totalCount={totalCount}
+                        pageSize={pageSize}
+                        onPageChange={handlePageChange}
+                        onPageSizeChange={handlePageSizeChange}
+                        loading={loading}
+                        itemLabel="customers"
+                    />
                 </div>
             </div>
         </div>
