@@ -3,6 +3,8 @@ import { Plus, Search, Eye, Edit, Trash2, Clock, CheckCircle, XCircle, Filter, A
 import apiClient from '../../slices/api/apiIntercepters';
 import BarberSidebar from '../../components/barbercompo/BarberSidebar';
 import ServiceRequestForm from './ServiceRequestForm';
+import Pagination from '../../components/common/Pagination';
+
 
 const ServiceRequestsList = () => {
   const [serviceRequests, setServiceRequests] = useState([]);
@@ -17,6 +19,11 @@ const ServiceRequestsList = () => {
   const [categoryFilter, setCategoryFilter] = useState('');
   const [stats, setStats] = useState({});
   const [activeAdminNote, setActiveAdminNote] = useState(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+
 
   useEffect(() => {
     fetchServiceRequests();
@@ -24,14 +31,45 @@ const ServiceRequestsList = () => {
     fetchCategories();
   }, []);
 
-  const fetchServiceRequests = async () => {
+  const fetchServiceRequests = async (page = 1, size = pageSize) => {
     try {
       setLoading(true);
-      const response = await apiClient.get('/barbersite/service-requests/');
-      setServiceRequests(response.data);
+
+      const response = await apiClient.get('/barbersite/service-requests/', {
+        params: {
+          page,
+          page_size: size
+        }
+      });
+
+      const data = response.data;
+
+      // Support both paginated and normal array responses
+      const requests = Array.isArray(data)
+        ? data
+        : Array.isArray(data.results)
+          ? data.results
+          : [];
+
+      setServiceRequests(requests);
+      setTotalCount(Array.isArray(data) ? data.length : (data.count || 0));
+      setTotalPages(
+        Math.max(
+          1,
+          Math.ceil(
+            (Array.isArray(data) ? data.length : (data.count || 0)) / size
+          )
+        )
+      );
+
+      setCurrentPage(page);
+      setPageSize(size);
       setError('');
     } catch (error) {
       console.error('Error fetching service requests:', error);
+      setServiceRequests([]);
+      setTotalCount(0);
+      setTotalPages(1);
       setError('Failed to load service requests');
     } finally {
       setLoading(false);
@@ -59,7 +97,7 @@ const ServiceRequestsList = () => {
   const handleDelete = async (requestId) => {
     try {
       await apiClient.delete(`/barbersite/service-requests/${requestId}/`);
-      fetchServiceRequests();
+      fetchServiceRequests(1, pageSize);
       fetchStats();
       setDeleteConfirm(null);
     } catch (error) {
@@ -71,8 +109,16 @@ const ServiceRequestsList = () => {
   const handleFormSuccess = () => {
     setShowForm(false);
     setEditingRequest(null);
-    fetchServiceRequests();
+    fetchServiceRequests(1, pageSize);
     fetchStats();
+  };
+
+  const handlePageChange = (page) => {
+    fetchServiceRequests(page, pageSize);
+  };
+
+  const handlePageSizeChange = (size) => {
+    fetchServiceRequests(1, size);
   };
 
   const getStatusBadge = (status) => {
@@ -252,14 +298,14 @@ const ServiceRequestsList = () => {
           ) : filteredRequests.length === 0 ? (
             <div className="text-center py-12 bg-white rounded-lg shadow-sm">
               <div className="text-gray-500 text-lg mb-4">
-                {serviceRequests.length === 0 ? 'No service requests yet' : 'No requests match your filters'}
+                {totalCount === 0 ? 'No service requests yet' : 'No requests match your filters'}
               </div>
               <button
                 onClick={() => setShowForm(true)}
                 className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg inline-flex items-center gap-2"
               >
                 <Plus size={20} />
-                {serviceRequests.length === 0 ? 'Create First Request' : 'New Request'}
+                {totalCount === 0 ? 'No service requests yet' : 'No requests match your filters'}
               </button>
             </div>
           ) : (
@@ -359,7 +405,21 @@ const ServiceRequestsList = () => {
                   </tbody>
                 </table>
               </div>
+              {filteredRequests.length > 0 && (
+                <Pagination
+                  currentPage={currentPage}
+                  totalPages={totalPages}
+                  totalCount={totalCount}
+                  pageSize={pageSize}
+                  onPageChange={handlePageChange}
+                  onPageSizeChange={handlePageSizeChange}
+                  loading={loading}
+                  itemLabel="service requests"
+                />
+              )}
+                
             </div>
+            
           )}
 
           {/* Delete Modal */}

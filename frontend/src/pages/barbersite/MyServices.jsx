@@ -7,11 +7,26 @@ import { useService } from '../../contexts/ServiceContext';
 import { LoaderCircle, Wrench } from 'lucide-react';
 import { useBooking } from '../../contexts/BookingContext';
 import GlobalBookingNotifier from '../../components/notification/GlobalBookingNotifier';
+import Pagination from '../../components/common/Pagination';
+
+
 
 function MyServices() {
-  const { myServices, loading, fetchMyServices } = useService();
+  const {
+    myServices,
+    loading,
+    fetchMyServices,
+    serviceCount,
+    totalPrice,
+    totalDuration,
+    currentPage,
+    totalPages,
+    pageSize,
+    handlePageChange,
+    handlePageSizeChange
+  } = useService();
+
   const navigate = useNavigate();
-  const [stats, setStats] = useState({ totalPrice: 0, totalDuration: 0 });
 
   const location = useLocation();
   const { currentBooking, notification, setNotification } = useBooking();
@@ -22,11 +37,6 @@ function MyServices() {
     fetchMyServices();
   }, []);
 
-  useEffect(() => {
-    const totalPrice = myServices.reduce((sum, item) => sum + parseFloat(item.service.price), 0);
-    const totalDuration = myServices.reduce((sum, item) => sum + item.service.duration_minutes, 0);
-    setStats({ totalPrice, totalDuration });
-  }, [myServices]);
 
   const handleAddMoreServices = () => navigate('/barber/book-services');
 
@@ -100,7 +110,7 @@ function MyServices() {
                 </div>
                 <h3 className="text-sm font-medium text-gray-700 mb-1">Total Services</h3>
                 <p className="text-2xl font-bold text-blue-600 group-hover:scale-105 transition-transform">
-                  {myServices.length}
+                  {serviceCount}
                 </p>
               </div>
 
@@ -118,7 +128,7 @@ function MyServices() {
                 </div>
                 <h3 className="text-sm font-medium text-gray-700 mb-1">Total Value</h3>
                 <p className="text-2xl font-bold text-green-600 group-hover:scale-105 transition-transform">
-                  ₹{stats.totalPrice.toFixed(2)}
+                  ₹{totalPrice.toFixed(2)}
                 </p>
               </div>
 
@@ -136,7 +146,7 @@ function MyServices() {
                 </div>
                 <h3 className="text-sm font-medium text-gray-700 mb-1">Total Duration</h3>
                 <p className="text-2xl font-bold text-purple-600 group-hover:scale-105 transition-transform">
-                  {stats.totalDuration} min
+                  {totalDuration} min
                 </p>
               </div>
             </div>
@@ -213,6 +223,16 @@ function MyServices() {
             </div>
           )}
         </div>
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalCount={serviceCount}
+          pageSize={pageSize}
+          onPageChange={handlePageChange}
+          onPageSizeChange={handlePageSizeChange}
+          loading={loading}
+          itemLabel="services"
+        />
       </div>
     </div>
   );

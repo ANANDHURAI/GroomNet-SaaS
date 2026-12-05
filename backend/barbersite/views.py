@@ -144,19 +144,22 @@ class BarberServiceViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'])
     def my_services(self, request):
-        services = self.get_queryset()
-        serializer = BarberServiceSerializer(services, many=True)
-
-        total_price = sum(float(service.service.price) for service in services)
+        services = self.get_queryset().order_by('-id')
+        total_price = sum(
+            float(service.service.price) for service in services
+        )
         total_duration = sum(
-            service.service.duration_minutes for service in services)
+            service.service.duration_minutes for service in services
+        )
+        page = self.paginate_queryset(services)
 
-        return Response({
-            'services': serializer.data,
-            'total_price': total_price,
-            'total_duration': total_duration,
-            'count': services.count()
-        })
+        serializer = BarberServiceSerializer(page, many=True)
+
+        response = self.get_paginated_response(serializer.data)
+        response.data['total_price'] = total_price
+        response.data['total_duration'] = total_duration
+
+        return response
 
 
 
