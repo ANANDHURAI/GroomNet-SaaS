@@ -19,7 +19,7 @@ function OtpPage() {
   const [timer, setTimer] = useState(60);
   const [canResend, setCanResend] = useState(false);
 
-  const email = sessionStorage.getItem('pending_email') || registerData.email;
+  const email = localStorage.getItem('pending_email') || registerData.email;
 
 
   useEffect(() => {
@@ -85,9 +85,9 @@ function OtpPage() {
       });
 
       if (response.data.access && response.data.refresh) {
-        sessionStorage.setItem('access_token', response.data.access);
-        sessionStorage.setItem('refresh_token', response.data.refresh);
-        sessionStorage.removeItem('pending_email');
+        localStorage.setItem('access_token', response.data.access);
+        localStorage.setItem('refresh_token', response.data.refresh);
+        localStorage.removeItem('pending_email');
 
         dispatch(login({
           email,

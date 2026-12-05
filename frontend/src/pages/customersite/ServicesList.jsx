@@ -75,7 +75,7 @@ const Services = () => {
 
   // Existing service selection functionality
   const handleServiceSelect = (service) => {
-    const bookingType = sessionStorage.getItem('bookingType');
+    const bookingType = localStorage.getItem('bookingType');
 
     if (bookingType === 'INSTANT_BOOKING') {
       navigate(

@@ -10,8 +10,8 @@ export const NotificationProvider = ({ children }) => {
   const [bookingUnreadCounts, setBookingUnreadCounts] = useState({});
   const socketRef = useRef(null);
 
-  const [token, setToken] = useState(sessionStorage.getItem('access_token'));
-  const [barberId, setBarberId] = useState(sessionStorage.getItem('barber_id'));
+  const [token, setToken] = useState(localStorage.getItem('access_token'));
+  const [barberId, setBarberId] = useState(localStorage.getItem('barber_id'));
 
   const playNotificationSound = () => {
     try {
@@ -26,8 +26,8 @@ export const NotificationProvider = ({ children }) => {
 
   useEffect(() => {
     const interval = setInterval(() => {
-        const currentToken = sessionStorage.getItem('access_token');
-        const currentBarberId = sessionStorage.getItem('barber_id');
+        const currentToken = localStorage.getItem('access_token');
+        const currentBarberId = localStorage.getItem('barber_id');
         
         if (currentToken !== token) setToken(currentToken);
         if (currentBarberId !== barberId) setBarberId(currentBarberId);

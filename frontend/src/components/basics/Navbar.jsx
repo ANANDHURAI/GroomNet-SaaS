@@ -13,19 +13,19 @@ function Navbar() {
   const { totalUnreadCount } = useNotificationContext();
 
   const [displayImage, setDisplayImage] = useState(
-    sessionStorage.getItem('customer_profile_image') || 
+    localStorage.getItem('customer_profile_image') || 
     currentUser?.profile_image || 
     currentUser?.profileimage
   );
 
   useEffect(() => {
     const reduxImg = currentUser?.profile_image || currentUser?.profileimage;
-    if (reduxImg && !sessionStorage.getItem('customer_profile_image')) {
+    if (reduxImg && !localStorage.getItem('customer_profile_image')) {
         setDisplayImage(reduxImg);
     }
 
     const handleProfileUpdate = () => {
-        const sessionImg = sessionStorage.getItem('customer_profile_image');
+        const sessionImg = localStorage.getItem('customer_profile_image');
         if (sessionImg) setDisplayImage(sessionImg);
     };
 

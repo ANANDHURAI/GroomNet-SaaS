@@ -26,10 +26,10 @@ const LoginSlice = createSlice({
       state.user_type = user.user_type;
       state.tokens = { access, refresh };
 
-      sessionStorage.setItem('access_token', access);
-      sessionStorage.setItem('refresh_token', refresh);
-      sessionStorage.setItem('user_type', user.user_type);
-      sessionStorage.setItem('user_data', JSON.stringify(user));
+      localStorage.setItem('access_token', access);
+      localStorage.setItem('refresh_token', refresh);
+      localStorage.setItem('user_type', user.user_type);
+      localStorage.setItem('user_data', JSON.stringify(user));
     },
 
     logout: (state) => {
@@ -38,10 +38,10 @@ const LoginSlice = createSlice({
       state.user_type = '';
       state.tokens = { access: null, refresh: null };
 
-      sessionStorage.removeItem('access_token');
-      sessionStorage.removeItem('refresh_token');
-      sessionStorage.removeItem('user_type');
-      sessionStorage.removeItem('user_data');
+      localStorage.removeItem('access_token');
+      localStorage.removeItem('refresh_token');
+      localStorage.removeItem('user_type');
+      localStorage.removeItem('user_data');
     }
 
   }

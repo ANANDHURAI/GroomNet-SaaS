@@ -11,10 +11,10 @@ function Logout({ className = "" }) {
 
   const handleLogout = async () => {
     setLoading(true);
-    sessionStorage.removeItem('barber_id');
-    sessionStorage.removeItem('customer_profile_image');
-    const refresh_token = sessionStorage.getItem('refresh_token');
-    const user_type = sessionStorage.getItem('user_type');
+    localStorage.removeItem('barber_id');
+    localStorage.removeItem('customer_profile_image');
+    const refresh_token = localStorage.getItem('refresh_token');
+    const user_type = localStorage.getItem('user_type');
 
     try {
       if (refresh_token && user_type) {

@@ -18,7 +18,7 @@ const BarberRatings = ({ barberId }) => {
   const [totalPages, setTotalPages] = useState(1);
 
   useEffect(() => {
-    const sessionBarberId = sessionStorage.getItem('barber_id');
+    const sessionBarberId = localStorage.getItem('barber_id');
     const currentBarberId = sessionBarberId || barberId;
 
     if (
@@ -39,7 +39,7 @@ const BarberRatings = ({ barberId }) => {
     page = 1,
     size = pageSize
   ) => {
-    const sessionBarberId = sessionStorage.getItem('barber_id');
+    const sessionBarberId = localStorage.getItem('barber_id');
     const barberIdToUse = currentBarberId || sessionBarberId || barberId;
 
     try {

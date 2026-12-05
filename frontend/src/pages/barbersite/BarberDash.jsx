@@ -33,16 +33,16 @@ function BarberDash() {
             longitude: response.data.longitude,
             address: response.data.address
           });
-          sessionStorage.setItem('locationSent', 'true');
+          localStorage.setItem('locationSent', 'true');
         } else {
-          if (!sessionStorage.getItem('locationSent')) {
+          if (!localStorage.getItem('locationSent')) {
             const timer = setTimeout(() => setShowLocationModal(true), 1500);
             return () => clearTimeout(timer);
           }
         }
       } catch (err) {
         console.error('Error checking location:', err);
-        if (!sessionStorage.getItem('locationSent')) {
+        if (!localStorage.getItem('locationSent')) {
           const timer = setTimeout(() => setShowLocationModal(true), 1500);
           return () => clearTimeout(timer);
         }
@@ -65,7 +65,7 @@ function BarberDash() {
         address: response.data
       });
       setLocationError('');
-      sessionStorage.setItem('locationSent', 'true');
+      localStorage.setItem('locationSent', 'true');
       setShowLocationModal(false);
     } catch (err) {
       setLocationError(typeof err === 'string' ? err : 'Failed to get location');
@@ -74,7 +74,7 @@ function BarberDash() {
 
   const handleDismissLocation = () => {
     setShowLocationModal(false);
-    sessionStorage.setItem('locationSent', 'dismissed');
+    localStorage.setItem('locationSent', 'dismissed');
   };
 
   useEffect(() => {

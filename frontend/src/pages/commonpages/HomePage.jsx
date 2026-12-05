@@ -114,7 +114,7 @@ function HomePage() {
   const currentUser = user || registerUser;
 
   useEffect(() => {
-    if (!sessionStorage.getItem('locationSent')) {
+    if (!localStorage.getItem('locationSent')) {
       const timer = setTimeout(() => setShowLocationModal(true), 1500);
       return () => clearTimeout(timer);
     }
@@ -131,7 +131,7 @@ function HomePage() {
       
       setLocation(locationData);
       setLocationError('');
-      sessionStorage.setItem('locationSent', 'true');
+      localStorage.setItem('locationSent', 'true');
       setShowLocationModal(false);
     } catch (err) {
       setLocationError(typeof err === 'string' ? err : 'Failed to get location');
@@ -140,7 +140,7 @@ function HomePage() {
 
   const handleDismissLocation = () => {
     setShowLocationModal(false);
-    sessionStorage.setItem('locationSent', 'dismissed');
+    localStorage.setItem('locationSent', 'dismissed');
   };
 
   const fetchHomeData = async () => {

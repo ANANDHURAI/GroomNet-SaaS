@@ -18,7 +18,7 @@ function BarberStatus() {
 
   useEffect(() => {
    
-    const token = sessionStorage.getItem('access_token');
+    const token = localStorage.getItem('access_token');
     if (!token) {
       setError('Please login to view registration status.');
       navigate('/login');
@@ -33,7 +33,7 @@ function BarberStatus() {
       setLoading(true);
       setError('');
   
-      const token = sessionStorage.getItem('access_token');
+      const token = localStorage.getItem('access_token');
       if (!token) {
         throw new Error('No authentication token found');
       }
@@ -46,9 +46,9 @@ function BarberStatus() {
       setCanContinue(data.can_continue);
 
       if (data.user_data?.status === 'approved') {
-        const storedUserData = sessionStorage.getItem('user_data');
-        const storedAccessToken = sessionStorage.getItem('access_token');
-        const storedRefreshToken = sessionStorage.getItem('refresh_token');
+        const storedUserData = localStorage.getItem('user_data');
+        const storedAccessToken = localStorage.getItem('access_token');
+        const storedRefreshToken = localStorage.getItem('refresh_token');
         
         if (storedUserData) {
           try {
@@ -59,7 +59,7 @@ function BarberStatus() {
               is_active: true
             };
             
-            sessionStorage.setItem('user_data', JSON.stringify(updatedUser));
+            localStorage.setItem('user_data', JSON.stringify(updatedUser));
             dispatch(login({
               user: updatedUser,
               access: storedAccessToken,
@@ -76,7 +76,7 @@ function BarberStatus() {
       
       if (status === 401) {
         setError('Authentication failed. Please login again.');
-        sessionStorage.clear();
+        localStorage.clear();
         setTimeout(() => navigate('/login'), 2000);
       } else if (status === 404) {
         setUserData(null);
@@ -92,7 +92,7 @@ function BarberStatus() {
   };
 
   const handleRefresh = async () => {
-    const token = sessionStorage.getItem('access_token');
+    const token = localStorage.getItem('access_token');
     if (!token) {
       setError('Please login to refresh status.');
       navigate('/login');

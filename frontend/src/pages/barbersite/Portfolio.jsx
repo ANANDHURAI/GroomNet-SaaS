@@ -262,7 +262,7 @@ function Portfolio() {
                             <div className="flex justify-end mt-6">
                                 <button
                                     onClick={() => {
-                                        const barberId = sessionStorage.getItem('barber_id');
+                                        const barberId = localStorage.getItem('barber_id');
                                         if (barberId) {
                                             navigate('/barber/ratings/');
                                         } else {

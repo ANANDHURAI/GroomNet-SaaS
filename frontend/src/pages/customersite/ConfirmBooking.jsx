@@ -16,7 +16,7 @@ export const ConfirmBooking = () => {
 
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search);
-    const typeFromSession = sessionStorage.getItem("bookingType");
+    const typeFromSession = localStorage.getItem("bookingType");
     const normalizedType = (typeFromSession || "SCHEDULE_BOOKING").toUpperCase();
     setBookingType(normalizedType);
 

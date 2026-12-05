@@ -86,7 +86,7 @@ function LoginPage() {
             if (user.user_type === 'customer') {
                 navigate('/home');
             } else if (user.user_type === 'barber') {
-                sessionStorage.setItem('barber_id', user.id);
+                localStorage.setItem('barber_id', user.id);
 
                 if (user.is_active && user.is_verified) {
                     navigate('/barber-dash');
@@ -123,7 +123,7 @@ function LoginPage() {
             if (user.user_type === 'customer') {
                 navigate('/home');
             } else if (user.user_type === 'barber') {
-                sessionStorage.setItem('barber_id', user.id);
+                localStorage.setItem('barber_id', user.id);
 
                 if (user.is_active && user.is_verified) {
                     navigate('/barber-dash');

@@ -49,7 +49,7 @@ function BarberPersonalDetails() {
         password: formData.password,
         confirm_password: formData.confirm_password
       });
-      sessionStorage.setItem('registration_email', formData.email);
+      localStorage.setItem('registration_email', formData.email);
             
       setSuccessMessage('Account created successfully! Please check your email for OTP.');
       

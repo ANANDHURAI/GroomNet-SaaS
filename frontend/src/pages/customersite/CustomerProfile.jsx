@@ -25,7 +25,7 @@ function CustomerProfile() {
         setProfile(res.data);
         setEditedProfile(res.data);
         if (res.data.profileimage) {
-          sessionStorage.setItem('customer_profile_image', res.data.profileimage);
+          localStorage.setItem('customer_profile_image', res.data.profileimage);
         }
       }
     } catch (error) {
@@ -67,7 +67,7 @@ function CustomerProfile() {
       setProfile(res.data);
      
       if(res.data.profileimage) {
-          sessionStorage.setItem('customer_profile_image', res.data.profileimage);
+          localStorage.setItem('customer_profile_image', res.data.profileimage);
           window.dispatchEvent(new Event('profileImageUpdated'));
       }
 

@@ -26,12 +26,11 @@ const WorkingArea = () => {
     setNotification: setGlobalNotification 
   } = useBooking();
 
-  const barberId = sessionStorage.getItem('barber_id');
+  const barberId = localStorage.getItem('barber_id');
   const showGlobalNotifier = currentBooking?.status === 'PENDING' && activeTab !== 'instant';
 
   useEffect(() => {
     if (!barberId) {
-      console.error('No barber_id found in sessionStorage!');
       navigate('/barber/login');
       return;
     }

@@ -7,7 +7,7 @@ function SuccessPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
 
-  const bookingType = sessionStorage.getItem('bookingType');
+  const bookingType = localStorage.getItem('bookingType');
 
   const [verifying, setVerifying] = useState(true);
   const [paymentVerified, setPaymentVerified] = useState(false);
@@ -28,7 +28,7 @@ function SuccessPage() {
         setVerifying(false);
 
         if (bookingType === 'INSTANT_BOOKING' && res.data.booking_id) {
-          sessionStorage.setItem('instantBookingId', res.data.booking_id);
+          localStorage.setItem('instantBookingId', res.data.booking_id);
 
           navigate(
             `/find-barbers?booking_id=${res.data.booking_id}`,

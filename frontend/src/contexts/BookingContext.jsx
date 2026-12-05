@@ -9,8 +9,8 @@ export const BookingProvider = ({ children }) => {
   const [notification, setNotification] = useState('');
   const [globalNotificationVisible, setGlobalNotificationVisible] = useState(false);
 
-  const barberId = sessionStorage.getItem('barber_id');
-  const token = sessionStorage.getItem('access_token');
+  const barberId = localStorage.getItem('barber_id');
+  const token = localStorage.getItem('access_token');
 
   useEffect(() => {
   

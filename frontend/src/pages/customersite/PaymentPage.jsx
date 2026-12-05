@@ -27,7 +27,7 @@ function PaymentPage() {
     const addressId = urlParams.get('address_id');
     const couponFromUrl = urlParams.get('coupon_code');
 
-    const sessionBookingType = sessionStorage.getItem('bookingType');
+    const sessionBookingType = localStorage.getItem('bookingType');
     setBookingType(sessionBookingType);
 
     if (!serviceId || !addressId) {
@@ -74,7 +74,7 @@ function PaymentPage() {
         const { booking_id } = res.data;
         
         
-        sessionStorage.setItem('instantBookingId', booking_id);
+        localStorage.setItem('instantBookingId', booking_id);
 
       
         if (method === "STRIPE") {

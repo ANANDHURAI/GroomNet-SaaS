@@ -5,12 +5,12 @@ function ShowType() {
   const navigate = useNavigate();
 
   const handleInstantBooking = () => {
-    sessionStorage.setItem('bookingType', 'INSTANT_BOOKING');
+    localStorage.setItem('bookingType', 'INSTANT_BOOKING');
     navigate('/customer/categoryes');
   };
 
   const handleScheduleBooking = () => {
-    sessionStorage.setItem('bookingType', 'SCHEDULE_BOOKING');
+    localStorage.setItem('bookingType', 'SCHEDULE_BOOKING');
     navigate('/customer/categoryes');
   };
 

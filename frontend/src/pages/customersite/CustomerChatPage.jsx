@@ -73,7 +73,7 @@ function CustomerChatPage() {
 
   const connectWebSocket = () => {
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const token = sessionStorage.getItem('access_token');
+    const token = localStorage.getItem('access_token');
 
     const baseUrl = import.meta.env.VITE_API_BASE_URL?.replace(/^https?:\/\//, '') || window.location.host;
     const wsUrl = `${protocol}//${baseUrl}/ws/chat/${bookingId}/?token=${token}`;

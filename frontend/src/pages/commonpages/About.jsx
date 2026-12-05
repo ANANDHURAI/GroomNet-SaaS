@@ -5,7 +5,7 @@ import TeamImage from '../../assets/Boys photo.jpg';
 import FounderImage from '../../assets/Ak photo.jpg';
 
 export default function About() {
-    const isAuthenticated = !!sessionStorage.getItem('access_token');
+    const isAuthenticated = !!localStorage.getItem('access_token');
   return (
     <div className="min-h-screen bg-black">
       <header className="bg-black/95 backdrop-blur-xl border-b border-gray-800 sticky top-0 z-50">

@@ -41,7 +41,7 @@ const onRefreshed = (token) => {
 apiClient.interceptors.request.use(
   (config) => {
     if (!isAuthRequest(config.url)) {
-      const token = sessionStorage.getItem("access_token");
+      const token = localStorage.getItem("access_token");
       if (token) {
         config.headers["Authorization"] = `Bearer ${token}`;
       }
@@ -80,7 +80,7 @@ apiClient.interceptors.response.use(
       isRefreshing = true;
 
       try {
-        const refreshToken = sessionStorage.getItem("refresh_token");
+        const refreshToken = localStorage.getItem("refresh_token");
         if (!refreshToken) throw new Error("No refresh token available");
         const response = await axios.post(
           `${BASE_URL}/auth/token/refresh/`,
@@ -88,7 +88,7 @@ apiClient.interceptors.response.use(
         );
 
         const newAccessToken = response.data.access;
-        sessionStorage.setItem("access_token", newAccessToken);
+        localStorage.setItem("access_token", newAccessToken);
 
         onRefreshed(newAccessToken);
         isRefreshing = false;

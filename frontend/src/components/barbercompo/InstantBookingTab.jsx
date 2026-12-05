@@ -21,7 +21,7 @@ const InstantBookingTab = ({
     setNotification
   } = useBooking();
 
-  const barberId = sessionStorage.getItem('barber_id');
+  const barberId = localStorage.getItem('barber_id');
 
   const fetchActiveBookings = useCallback(async () => {
     if (!barberId) return;

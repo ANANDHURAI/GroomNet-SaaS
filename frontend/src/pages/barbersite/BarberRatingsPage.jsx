@@ -13,7 +13,7 @@ function BarberRatingsPage() {
   const { currentBooking, notification, setNotification } = useBooking();
   
   const isOnWorkingAreaPage = location.pathname.includes('/instant-booking');
-  const barberId = sessionStorage.getItem('barber_id');
+  const barberId = localStorage.getItem('barber_id');
   
 
   return (

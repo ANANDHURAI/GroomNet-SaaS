@@ -11,10 +11,10 @@ const ProtectedRoute = ({ children, allowedUserTypes = [], requireVerification =
 
   useEffect(() => {
 
-    const storedUserData = sessionStorage.getItem('user_data');
-    const storedAccessToken = sessionStorage.getItem('access_token');
-    const storedRefreshToken = sessionStorage.getItem('refresh_token');
-    const storedUserType = sessionStorage.getItem('user_type');
+    const storedUserData = localStorage.getItem('user_data');
+    const storedAccessToken = localStorage.getItem('access_token');
+    const storedRefreshToken = localStorage.getItem('refresh_token');
+    const storedUserType = localStorage.getItem('user_type');
 
     if (storedUserData && storedAccessToken && storedRefreshToken && storedUserType && !isLogin) {
       try {
