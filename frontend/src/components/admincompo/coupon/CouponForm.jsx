@@ -13,7 +13,22 @@ function CouponForm({ initialData, onSubmit, onCancel }) {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    apiClient.get('/adminsite/services/').then((res) => setServices(res.data));
+    apiClient.get('/adminsite/services/')
+      .then((res) => {
+        const data = res.data;
+
+        const servicesList = Array.isArray(data)
+          ? data
+          : Array.isArray(data.results)
+            ? data.results
+            : [];
+
+        setServices(servicesList);
+      })
+      .catch((error) => {
+        console.error('Error fetching services:', error);
+        setServices([]);
+      });
   }, []);
 
   useEffect(() => {

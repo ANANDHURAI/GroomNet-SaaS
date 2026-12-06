@@ -3,6 +3,8 @@ import apiClient from '../../slices/api/apiIntercepters';
 import AdminSidebar from '../../components/admincompo/AdminSidebar';
 import CouponForm from '../../components/admincompo/coupon/CouponForm';
 import CouponTable from '../../components/admincompo/coupon/CouponTable';
+import Pagination from '../../components/common/Pagination';
+
 
 function CouponManagePage() {
   const [coupons, setCoupons] = useState([]);
@@ -10,27 +12,79 @@ function CouponManagePage() {
   const [search, setSearch] = useState('');
   const [editingCoupon, setEditingCoupon] = useState(null);
 
-  const fetchCoupons = async () => {
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(3);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+
+  const fetchCoupons = async (page = 1, size = pageSize) => {
     try {
-      const res = await apiClient.get('/adminsite/coupons/');
-      const dataWithStatus = res.data.map(coupon => {
+      const res = await apiClient.get('/adminsite/coupons/', {
+        params: {
+          page,
+          page_size: size,
+        },
+      });
+
+      const data = res.data;
+
+      const couponList = Array.isArray(data)
+        ? data
+        : Array.isArray(data.results)
+          ? data.results
+          : [];
+
+      const count = Array.isArray(data)
+        ? data.length
+        : data.count || 0;
+
+      const dataWithStatus = couponList.map(coupon => {
         const now = new Date();
         const isExpired = new Date(coupon.expiry_date) < now;
+
         return {
           ...coupon,
-          status: !coupon.is_active ? 'Inactive' : isExpired ? 'Expired' : 'Active',
+          status: !coupon.is_active
+            ? 'Inactive'
+            : isExpired
+              ? 'Expired'
+              : 'Active',
         };
       });
+
       setCoupons(dataWithStatus);
-      setFiltered(dataWithStatus);
+      setFiltered(
+        dataWithStatus.filter(coupon =>
+          coupon.code.toLowerCase().includes(search.toLowerCase())
+        )
+      );
+
+      setTotalCount(count);
+      setTotalPages(Math.max(1, Math.ceil(count / size)));
+      setCurrentPage(page);
+      setPageSize(size);
+
     } catch (error) {
-      console.error('Failed to fetch coupons', error);
+      console.error('Failed to fetch coupons:', error);
+      setCoupons([]);
+      setFiltered([]);
+      setTotalCount(0);
+      setTotalPages(1);
     }
   };
 
   useEffect(() => {
     fetchCoupons();
   }, []);
+
+
+  const handlePageChange = (page) => {
+    fetchCoupons(page, pageSize);
+  };
+
+  const handlePageSizeChange = (size) => {
+    fetchCoupons(1, size);
+  };
 
   const handleSearch = (value) => {
     setSearch(value);
@@ -47,7 +101,7 @@ function CouponManagePage() {
       } else {
         await apiClient.post('/adminsite/coupons/', data);
       }
-      fetchCoupons();
+      fetchCoupons(1, pageSize);
       setEditingCoupon(null);
     } catch (error) {
       console.error('Error saving coupon', error);
@@ -98,6 +152,19 @@ function CouponManagePage() {
             onDelete={handleDelete}
           />
         </div>
+
+        {totalCount > 0 && (
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalCount={totalCount}
+            pageSize={pageSize}
+            onPageChange={handlePageChange}
+            onPageSizeChange={handlePageSizeChange}
+            loading={false}
+            itemLabel="coupons"
+          />
+        )}
 
         {editingCoupon !== null && (
           <CouponForm
