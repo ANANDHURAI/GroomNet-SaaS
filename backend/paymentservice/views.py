@@ -26,7 +26,7 @@ class CreateStripeCheckoutSession(APIView):
 
         try:
             session = stripe.checkout.Session.create(
-                payment_method_types=['card'],
+                allowed_payment_method_types=['card'],
                 line_items=[{
                     'price_data': {
                         'currency': 'inr',
@@ -147,7 +147,7 @@ class CreateWalletStripeCheckoutSession(APIView):
                     status=status.HTTP_400_BAD_REQUEST
                 )
             checkout_session = stripe.checkout.Session.create(
-                payment_method_types=['card'],
+                allowed_payment_method_types=['card'],
                 line_items=[{
                     'price_data': {
                         'currency': 'inr',
