@@ -8,7 +8,7 @@ load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# SECURITY WARNING: keep the secret key used in production secret!
+
 SECRET_KEY = os.getenv("SECRET_KEY", "django-insecure-default-key-change-this")
 
 
@@ -61,6 +61,8 @@ INSTALLED_APPS = [
     'reports',
 ]
 
+SITE_ID = 1
+
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
@@ -93,12 +95,11 @@ TEMPLATES = [
 WSGI_APPLICATION = 'backend.wsgi.application'
 ASGI_APPLICATION = 'backend.asgi.application'
 
-# Database Configuration
-# This automatically switches between Local Postgres and Render Database
 DATABASES = {
     'default': dj_database_url.config(
-        default='postgres://postgres:anand@localhost:5432/GroomNetWebsite',
-        conn_max_age=600
+        default='postgresql://postgres:anand@localhost:5432/GroomNetWebsite',
+        conn_max_age=600,
+        ssl_require=not DEBUG
     )
 }
 
