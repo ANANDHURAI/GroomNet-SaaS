@@ -7,7 +7,6 @@
 
 ![React](https://img.shields.io/badge/react-18-blue.svg)
 ![Django Rest Framework](https://img.shields.io/badge/DRF-API-red.svg)
-![Docker](https://img.shields.io/badge/Docker-Container-blue.svg)
 ![Stripe](https://img.shields.io/badge/Payments-Stripe-purple.svg)
 
 ## 📌 Project Overview
@@ -36,7 +35,7 @@ GroomNet is a **B2B2C SaaS platform** that connects beauty professionals with cl
 | **Backend** | Python, Django, DRF |
 | **Frontend** | React.js, Redux Toolkit |
 | **Real-time** | WebSockets (Django Channels) |
-| **DevOps** | AWS, Docker, Nginx |
+| **DevOps** | AWS, Nginx, Gunicorn |
 
 ## 🔧 Installation & Setup
 
@@ -74,4 +73,4 @@ GroomNet is a **B2B2C SaaS platform** that connects beauty professionals with cl
     ```
 
 ## 👤 Author
-**Anand Kumar** - *Independent Full Stack Developer*
+**Anand Kumar** - *Full Stack Developer*
